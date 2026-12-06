@@ -1,0 +1,12 @@
+# Production / Hosted Override — Require mandatory session auth & KMS secrets
+# Usage: docker compose -f compose.yaml -f compose.hosted.yaml up --build -d
+services:
+  api:
+    environment:
+      AXIOM_DEPLOYMENT_MODE: production
+      AXIOM_AUTH_MODE: local_session
+      AXIOM_AUTH_TOKEN_SECRET: ${AXIOM_AUTH_TOKEN_SECRET:?Set AXIOM_AUTH_TOKEN_SECRET (>= 16 chars) for hosted deployment}
+      AXIOM_CREDENTIAL_ENCRYPTION_KEY: ${AXIOM_CREDENTIAL_ENCRYPTION_KEY:?Set AXIOM_CREDENTIAL_ENCRYPTION_KEY for hosted deployment}
+      AXIOM_SESSION_COOKIE_SECURE: "true"
+      AXIOM_ALLOW_SELF_REGISTRATION: ${AXIOM_ALLOW_SELF_REGISTRATION:-false}
+      AXIOM_ALLOWED_ORIGINS: ${AXIOM_ALLOWED_ORIGINS:?Set explicit non-wildcard AXIOM_ALLOWED_ORIGINS JSON list}

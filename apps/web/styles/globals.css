@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "../../../packages/design-tokens/tokens.css";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--axiom-bg-canvas);
+    color: var(--axiom-text-primary);
+    font-family: var(--axiom-font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--axiom-bg-canvas);
+    color: var(--axiom-text-primary);
+    font-family: var(--axiom-font-sans);
+    min-height: 100vh;
+    overflow-x: clip;
+  }
+
+  * {
+    border-color: var(--axiom-border-subtle);
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--axiom-focus-ring);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.tabular-nums-engineering {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--axiom-font-mono);
+}

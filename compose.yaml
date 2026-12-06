@@ -1,0 +1,76 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      AXIOM_DEPLOYMENT_MODE: ${AXIOM_DEPLOYMENT_MODE:-docker}
+      AXIOM_DATABASE_URL: sqlite:////var/lib/axiom/data/axiom.db
+      AXIOM_STORAGE_LOCATION: /var/lib/axiom/storage
+      AXIOM_CACHE_LOCATION: /var/lib/axiom/cache
+      AXIOM_EXPORT_LOCATION: /var/lib/axiom/exports
+      AXIOM_ALLOWED_ORIGINS: ${AXIOM_ALLOWED_ORIGINS:-["http://127.0.0.1:3000","http://localhost:3000"]}
+      AXIOM_AUTH_MODE: ${AXIOM_AUTH_MODE:-disabled}
+      AXIOM_AUTH_TOKEN_SECRET: ${AXIOM_AUTH_TOKEN_SECRET:-}
+      AXIOM_CREDENTIAL_ENCRYPTION_KEY: ${AXIOM_CREDENTIAL_ENCRYPTION_KEY:-}
+      AXIOM_SESSION_COOKIE_SECURE: ${AXIOM_SESSION_COOKIE_SECURE:-false}
+      AXIOM_AI_PROVIDER: ${AXIOM_AI_PROVIDER:-rules_only}
+      AXIOM_AI_MODEL: ${AXIOM_AI_MODEL:-qwen2.5:7b-instruct}
+      # Set AXIOM_OLLAMA_ENDPOINT=http://ollama:11434 when enabling `--profile ollama`
+      AXIOM_OLLAMA_ENDPOINT: ${AXIOM_OLLAMA_ENDPOINT:-http://127.0.0.1:11434}
+      AXIOM_ALLOWED_OLLAMA_HOSTS: ${AXIOM_ALLOWED_OLLAMA_HOSTS:-["127.0.0.1","localhost","::1","ollama"]}
+      AXIOM_DEFAULT_PROFILE: ${AXIOM_DEFAULT_PROFILE:-balanced}
+      AXIOM_WORKER_CONCURRENCY: ${AXIOM_WORKER_CONCURRENCY:-4}
+      AXIOM_PROCESSING_TIMEOUT_SECONDS: ${AXIOM_PROCESSING_TIMEOUT_SECONDS:-300}
+    volumes:
+      - axiom_runtime:/var/lib/axiom
+    security_opt:
+      - no-new-privileges:true
+    cpus: "2.0"
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000}
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000}
+    depends_on:
+      api:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cpus: "1.0"
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    security_opt:
+      - no-new-privileges:true
+    cpus: "2.0"
+    mem_limit: 6g
+
+volumes:
+  axiom_runtime:
+  ollama_models:

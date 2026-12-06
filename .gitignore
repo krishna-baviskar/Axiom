@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+apps/api/.venv/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js
+node_modules/
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/coverage/
+apps/web/playwright-report/
+apps/web/test-results/
+packages/*/node_modules/
+
+# Runtime Data, Uploads, Caches & Secrets (confidential tender materials never tracked)
+.env
+.env.*
+!.env.example
+var/
+data/
+uploads/
+cache/
+exports/
+benchmarks/private/
+benchmarks/reports/generated/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
