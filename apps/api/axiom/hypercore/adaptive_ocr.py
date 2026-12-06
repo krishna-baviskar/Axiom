@@ -18,7 +18,7 @@ from axiom.ingestion.ocr_adapter import AdaptiveOcrOutput, AdaptiveOcrRunner, Oc
 class HyperCoreAdaptiveOcrController:
     """Routes native vs rasterized pages selectively, caches OCR regions, and releases page arrays."""
 
-    ENGINE_VERSION = "axiom-ocr-adapter-v3"
+    ENGINE_VERSION = "axiom-ocr-adapter-v4"
 
     def __init__(
         self,
@@ -74,6 +74,8 @@ class HyperCoreAdaptiveOcrController:
                 "dpi_base": self._profile.ocr_dpi_base,
                 "dpi_esc": self._profile.ocr_dpi_escalated,
                 "is_drawing": is_drawing,
+                "page_number": page_number,
+                "image_shape": list(image_bgr.shape),
                 "retry": self._profile.ocr_retry_low_confidence_regions,
             },
         )
@@ -101,7 +103,7 @@ class HyperCoreAdaptiveOcrController:
         if self._profiler is not None:
             self._profiler.record_ocr(pages=1, retries=output.escalations_performed)
 
-        if self._cache is not None and not any("unavailable" in w.lower() for w in output.warnings):
+        if self._cache is not None and output.lines and not output.warnings:
             self._cache.put(
                 workspace_id=workspace_id,
                 namespace="ocr_regions",

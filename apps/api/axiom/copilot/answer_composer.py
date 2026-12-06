@@ -549,16 +549,19 @@ def _build_deterministic_blocks_and_prose(
     for cname in ("list_critical_conditions", "list_commercial_conditions", "get_submission_deadlines"):
         if cname in by_name:
             cr = by_name[cname][0]
-            conds = (cr.data or {}).get("critical_conditions") or (cr.data or {}).get("conditions") or (cr.data or {}).get("deadlines") or []
+            data = cr.data or {}
+            if cname == "get_submission_deadlines":
+                if deadlines := data.get("items"):
+                    lines.append("\n### Tender schedule")
+                    for item in deadlines:
+                        lines.append(f"- **{item.get('title', 'Deadline')}**: {item.get('raw_value', '')}")
+                continue
+            conds = data.get("critical_conditions") or data.get("conditions") or []
             if conds:
                 lines.append(f"\n### Commercial & Eligibility Terms ({len(conds)})")
-                for c in conds:
-                    logic_note = f" [Logic: `{c['logical_expression']}`]" if c.get("logical_expression") else ""
-                    exc_note = f" [Exceptions: `{c['exceptions']}`]" if c.get("exceptions") else ""
-                    lines.append(
-                        f"- **{c.get('parameter_key') or c.get('label')}** (`{c.get('criticality', 'effective')}`): "
-                        f"`{c.get('threshold') or c.get('value')}` — {c.get('original_wording', '')[:220]}{logic_note}{exc_note}"
-                    )
+                for item in conds:
+                    title = item.get("title") or str(item.get("parameter_key", "Commercial condition")).replace("_", " ")
+                    lines.append(f"- **{title}**: {item.get('original_wording') or item.get('threshold') or 'Source wording unresolved'}")
 
     # 9. Revisions & Why-value history
     for rname in ("explain_effective_requirement", "get_requirement_history", "list_amendments"):

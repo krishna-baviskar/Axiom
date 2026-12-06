@@ -27,6 +27,24 @@ _WEEKS_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*weeks?\b", re.IGNORECASE)
 _MONTHS_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*months?\b", re.IGNORECASE)
 _YEARS_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*years?\b", re.IGNORECASE)
 
+_SCHEDULE_LABELS = (
+    (r"\b(?:document|tender)\s+(?:download|availability)", "document_download", "Tender document download"),
+    (r"\bpre[- ]?bid\s+meeting", "prebid_meeting", "Pre-bid meeting"),
+    (r"\b(?:pre[- ]?bid\s+(?:queries|clarifications?)|clarification\s+deadline)", "prebid_clarification_cutoff", "Pre-bid query cutoff"),
+    (r"\b(?:physical|hard[- ]copy)\b.{0,45}\bsubmission\b", "physical_submission", "Physical submission"),
+    (r"\b(?:opening\s+of\s+technical\s+bid|technical\s+bid\s+opening)", "technical_bid_opening", "Technical bid opening"),
+    (r"\b(?:opening\s+of\s+(?:price|commercial|financial)\s+bid|(?:price|commercial|financial)\s+bid\s+opening)", "price_bid_opening", "Price bid opening"),
+    (r"\b(?:last\s+date(?:\s+and\s+time)?\s+(?:for|of)\s+(?:online\s+)?bid\s+submission|bid\s+submission\s+deadline|tender\s+closing)", "bid_submission_closing", "Bid submission deadline"),
+)
+
+
+def match_schedule_label(text: str) -> tuple[str, str] | None:
+    for pattern, kind, title in _SCHEDULE_LABELS:
+        if re.search(pattern, text, re.I):
+            return kind, title
+    return None
+
+
 _MONTH_MAP = {
     "jan": 1, "january": 1,
     "feb": 2, "february": 2,
@@ -47,6 +65,11 @@ class DeadlineItem(BaseModel):
     deadline_id: str
     kind: Literal[
         "bid_submission_closing",
+        "document_download",
+        "prebid_meeting",
+        "physical_submission",
+        "technical_bid_opening",
+        "price_bid_opening",
         "prebid_clarification_cutoff",
         "bid_validity",
         "emd_validity",
@@ -79,7 +102,7 @@ class DeadlineTrackerResult(BaseModel):
     conflicts: list[DeadlineConflict] = Field(default_factory=list)
 
 
-def _extract_iso_date(text: str) -> date | None:
+def parse_schedule_date(text: str) -> date | None:
     m = _ISO_DATE_RE.search(text)
     if m:
         try:
@@ -117,6 +140,8 @@ def _extract_duration_days(text: str) -> int | None:
 
 def _classify_deadline_kind(cond: CommercialConditionModel) -> tuple[DeadlineItem.__annotations__["kind"], str, bool]:  # type: ignore[valid-type]
     low = f"{cond.category.value} {cond.original_obligation}".lower()
+    if schedule := match_schedule_label(cond.original_obligation):
+        return (*schedule, True)
     if "pre-bid" in low or "prebid" in low or "clarification" in low:
         return ("prebid_clarification_cutoff", "Pre-Bid Query Cutoff", True)
     if "closing date" in low or "due date" in low or "submission deadline" in low or "bid submission" in low or "tender closing" in low:
@@ -150,8 +175,12 @@ def track_tender_deadlines(
     for cond in conditions:
         if cond.effective_state != EffectiveState.EFFECTIVE:
             continue
-        raw_text = cond.deadline or cond.original_obligation
-        parsed_dt = _extract_iso_date(raw_text)
+        raw_text = cond.original_obligation
+        source_date = parse_schedule_date(raw_text)
+        amended_date = parse_schedule_date(cond.deadline or "") if cond.effective_version > 1 else None
+        parsed_dt = amended_date or source_date or parse_schedule_date(cond.deadline or "")
+        if amended_date and cond.deadline not in raw_text:
+            raw_text = f"Original: {raw_text} | Effective: {cond.deadline}"
         duration_days = _extract_duration_days(raw_text)
 
         is_schedule_cat = cond.category in {
@@ -161,9 +190,9 @@ def track_tender_deadlines(
             CommercialCategory.BID_BOND_EMD,
             CommercialCategory.PERFORMANCE_SECURITY,
         }
-        if not is_schedule_cat and parsed_dt is None and duration_days is None and not cond.deadline:
+        if not is_schedule_cat and parsed_dt is None and duration_days is None and not cond.deadline and not match_schedule_label(raw_text):
             continue
-        if parsed_dt is None and duration_days is None and not cond.deadline:
+        if parsed_dt is None and duration_days is None and not cond.deadline and not match_schedule_label(raw_text):
             continue
 
         kind, title, is_crit = _classify_deadline_kind(cond)
@@ -173,7 +202,7 @@ def track_tender_deadlines(
             if cond.evidence
             else None
         )
-        dedup_key = (kind, parsed_dt.isoformat() if parsed_dt else str(duration_days), doc_id)
+        dedup_key = (kind, " ".join(raw_text.split()).casefold(), doc_id)
         if dedup_key in seen_keys:
             continue
         seen_keys.add(dedup_key)
@@ -184,7 +213,7 @@ def track_tender_deadlines(
                 deadline_id=f"dl_{digest}",
                 kind=kind,  # type: ignore[arg-type]
                 title=title,
-                raw_value=cond.deadline or cond.original_obligation[:160],
+                raw_value=raw_text,
                 parsed_date=parsed_dt.isoformat() if parsed_dt else None,
                 duration_days=duration_days,
                 source_condition_id=cond.condition_id,
@@ -202,7 +231,7 @@ def track_tender_deadlines(
         low = f"{req.canonical_parameter_name} {req.original_wording}".lower()
         if not any(tok in low for tok in ("delivery", "deadline", "closing", "validity", "warranty")):
             continue
-        parsed_dt = _extract_iso_date(req.original_wording)
+        parsed_dt = parse_schedule_date(req.original_wording)
         duration_days = _extract_duration_days(req.original_wording)
         if parsed_dt is None and duration_days is None:
             continue

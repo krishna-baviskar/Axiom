@@ -29,8 +29,8 @@ ALL_CACHE_NAMESPACES: tuple[CacheNamespace, ...] = (
 )
 
 CURRENT_SCHEMA_VERSION = "axiom-schema-v2"
-CURRENT_PARSER_VERSION = "axiom-parser-v3"
-CURRENT_ENGINEERING_RULE_VERSION = "axiom-eng-v7"
+CURRENT_PARSER_VERSION = "axiom-parser-v5"
+CURRENT_ENGINEERING_RULE_VERSION = "axiom-eng-v8"
 
 
 def hash_canonical_json(payload: Any) -> str:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 import z3
 
@@ -40,13 +41,19 @@ def _encode_constraint(
         sv = str_vars.setdefault(c.variable_name, z3.String(c.variable_name))
         return sv == z3.StringVal(c.rhs_value)
 
-    if isinstance(c.rhs_value, (int, float)):
+    if isinstance(c.rhs_value, (int, float, Decimal)):
         rv = real_vars.setdefault(c.variable_name, z3.Real(c.variable_name))
         val = z3.RealVal(str(c.rhs_value))
         if c.predicate_kind == "bounds_gte":
             return rv >= val
         if c.predicate_kind == "bounds_lte":
             return rv <= val
+        if c.predicate_kind == "bounds_gt":
+            return rv > val
+        if c.predicate_kind == "bounds_lt":
+            return rv < val
+        if c.predicate_kind == "bounds_neq":
+            return rv != val
         if c.predicate_kind == "bounds_eq":
             return rv == val
     return None

@@ -1,0 +1,16 @@
+# Document intelligence and extraction
+
+[Documentation](README.md) · [Data flow diagrams](SYSTEM_DESIGN.md) · [Algorithms](ALGORITHMS.md)
+
+| Stage | Input → output | Implementation and verification |
+| --- | --- | --- |
+| Intake | Uploaded bytes → accepted document records | [Upload manager](../apps/api/axiom/ingestion/upload_manager.py), [archive handler](../apps/api/axiom/ingestion/archive_handler.py). Validates type and limits, confines paths, rejects unsafe archive members and records digests. [Security and OCR tests](../apps/api/tests/test_phase3_ocr_and_security.py). |
+| Parsing | Documents → canonical fragments/tables | [IngestionPipeline](../apps/api/axiom/ingestion/pipeline.py) coordinates [PDF](../apps/api/axiom/ingestion/pdf_parser.py), [XLSX](../apps/api/axiom/ingestion/spreadsheet_parser.py) and [image](../apps/api/axiom/ingestion/image_parser.py) parsers. Coordinates identify pages, cells, or image regions where available. |
+| OCR | Raster region → recognized lines and source boxes | [AdaptiveOcrRunner.process_image](../apps/api/axiom/ingestion/ocr_adapter.py) preprocesses the region, maps coordinates back, and retries selected low-confidence regions. The RapidOCR adapter uses bundled ONNX models. No readable text or runtime failure produces a warning. Stable parsing artifacts may be cached. |
+| Discovery | Fragments → candidate facts and evidence | [HybridExtractionPipeline](../apps/api/axiom/intelligence/extraction_pipeline.py), [structured extractor](../apps/api/axiom/intelligence/structured_extractor.py), [semantic extractor](../apps/api/axiom/intelligence/semantic_extractor.py) and [extraction verifier](../apps/api/axiom/intelligence/extraction_verifier.py). Rules handle typed patterns. Configured semantic calls are bounded and checked against source evidence. |
+| Pump identity | Tag, role, equipment and quantity signals → pump groups | [Pump registry](../apps/api/axiom/entities/pump_registry.py), [identity resolver](../apps/api/axiom/entities/identity_resolver.py), and [quantity resolver](../apps/api/axiom/entities/quantity_resolver.py). Blocking narrows candidate comparisons and lifecycle scope governs supply totals. [Authority and entity tests](../apps/api/tests/test_phase5_entities_authority.py). |
+| Authority | Candidates and amendment evidence → effective records and revisions | [Amendment parser](../apps/api/axiom/authority/amendment_parser.py), [apply_amendments](../apps/api/axiom/authority/amendment_resolver.py), [precedence graph](../apps/api/axiom/authority/precedence_graph.py). Scope-matched amendments preserve evidence and revision history. Different clauses can use the same date, so deadline matching also checks the schedule event kind. |
+
+## Review patterns
+
+Native text and OCR can coexist within one document. Structural rows, historical water observations, bidder-input cells and binding requirements have different meanings. Review ambiguous headers, duplicate pump assignments, ranges, formulas without cached values and old provisions in corrigenda. Formula input blanks should remain unresolved where calculation inputs are absent. Some current paths still generate noisy checklist or clarification records. [Observed limitations](OUTPUT_QUALITY_REPORT.md).

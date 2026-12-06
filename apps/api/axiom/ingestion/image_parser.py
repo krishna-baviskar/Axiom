@@ -26,7 +26,7 @@ from axiom.documents.models import (
 from axiom.ingestion.ocr_adapter import AdaptiveOcrLine, AdaptiveOcrRunner
 from axiom.security.prompt_guard import scan_untrusted_text_flags
 
-PARSER_VERSION = "axiom-image-v1"
+PARSER_VERSION = "axiom-image-v2"
 
 _TAG_RE = re.compile(r"\b([A-Z]{1,4}-\d{1,5}[A-Z]?(?:/[A-Z0-9]{1,4}){0,4})\b")
 _VAL_UNIT_RE = re.compile(

@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import os
-import socket
 import threading
 import uuid
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Protocol
 
 import cv2
@@ -42,115 +39,40 @@ class OcrEngineProtocol(Protocol):
     def recognize(self, image_bgr: np.ndarray) -> OcrEngineRunResult: ...
 
 
-class PaddleOcrEngine:
-    """Thread-safe lazy singleton wrapper around PaddleOCR (never imported at startup)."""
+DEFAULT_OCR_ENGINE = "rapidocr-onnxruntime"
 
-    engine_name = "paddleocr"
+
+class RapidOcrEngine:
+    """Run OCR locally using the ONNX models bundled with RapidOCR."""
+
+    engine_name = DEFAULT_OCR_ENGINE
     _lock = threading.Lock()
-    _instance: object | None = None
-    _init_error: str | None = None
-    _initialized: bool = False
-
-    def __init__(self, lang: str = "en") -> None:
-        self._lang = lang
-
-    @classmethod
-    def _local_weights_present(cls) -> bool:
-        paddlex_models = Path.home() / ".paddlex" / "official_models"
-        paddleocr_models = Path.home() / ".paddleocr"
-        has_det = any(
-            p.is_dir() and ("det" in p.name.lower())
-            for root in (paddlex_models, paddleocr_models)
-            if root.exists()
-            for p in root.rglob("*")
-        )
-        has_rec = any(
-            p.is_dir() and ("rec" in p.name.lower())
-            for root in (paddlex_models, paddleocr_models)
-            if root.exists()
-            for p in root.rglob("*")
-        )
-        return has_det and has_rec
-
-    @classmethod
-    def _can_reach_model_hub(cls) -> bool:
-        for host in ("huggingface.co", "paddleocr.bj.bcebos.com"):
-            try:
-                with socket.create_connection((host, 443), timeout=1.0):
-                    return True
-            except OSError:
-                continue
-        return False
-
-    @classmethod
-    def _get_or_init(cls, lang: str) -> tuple[object | None, str | None]:
-        if cls._initialized:
-            return cls._instance, cls._init_error
-        with cls._lock:
-            if cls._initialized:
-                return cls._instance, cls._init_error
-            try:
-                os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
-                if not cls._local_weights_present() and not cls._can_reach_model_hub():
-                    cls._instance = None
-                    cls._init_error = (
-                        "PaddleOCR local det/rec models are not cached and model registry is unreachable offline."
-                    )
-                    return cls._instance, cls._init_error
-
-                from paddleocr import PaddleOCR  # type: ignore[import-not-found]
-
-                cls._instance = PaddleOCR(
-                    lang=lang,
-                    use_doc_orientation_classify=False,
-                    use_doc_unwarping=False,
-                    use_textline_orientation=False,
-                )
-                cls._init_error = None
-            except Exception as exc:
-                cls._instance = None
-                cls._init_error = (
-                    f"PaddleOCR runtime unavailable offline ({type(exc).__name__}: {exc})."
-                )
-            finally:
-                cls._initialized = True
-        return cls._instance, cls._init_error
+    _instance = None
 
     def recognize(self, image_bgr: np.ndarray) -> OcrEngineRunResult:
-        ocr_obj, init_error = self._get_or_init(self._lang)
-        if ocr_obj is None:
-            return OcrEngineRunResult(
-                detections=[],
-                engine_name=self.engine_name,
-                degraded_reason=init_error or "OCR engine not initialized.",
-            )
-
         try:
-            raw_results = ocr_obj.predict(image_bgr)  # type: ignore[attr-defined]
-            detections: list[OcrTextDetection] = []
-            for page_res in raw_results or []:
-                rec_texts = page_res.get("rec_texts", []) if isinstance(page_res, dict) else getattr(page_res, "rec_texts", [])
-                rec_scores = page_res.get("rec_scores", []) if isinstance(page_res, dict) else getattr(page_res, "rec_scores", [])
-                rec_polys = page_res.get("rec_polys", []) if isinstance(page_res, dict) else getattr(page_res, "rec_polys", [])
-                for text, score, poly in zip(rec_texts, rec_scores, rec_polys, strict=False):
-                    cleaned = str(text).strip()
-                    if not cleaned:
-                        continue
-                    xs = [float(pt[0]) for pt in poly]
-                    ys = [float(pt[1]) for pt in poly]
-                    detections.append(
-                        OcrTextDetection(
-                            text=cleaned,
-                            confidence=max(0.0, min(1.0, float(score))),
-                            bbox_px=(min(xs), min(ys), max(xs), max(ys)),
-                        )
-                    )
-            return OcrEngineRunResult(detections=detections, engine_name=self.engine_name)
+            with self._lock:
+                if type(self)._instance is None:
+                    from rapidocr import RapidOCR
+
+                    type(self)._instance = RapidOCR(params={
+                        "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+                        "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+                    })
+                result = type(self)._instance(image_bgr)
+            detections = []
+            if result.boxes is not None:
+                for text, score, box in zip(result.txts, result.scores, result.boxes, strict=True):
+                    if text.strip():
+                        x, y = box.T
+                        detections.append(OcrTextDetection(
+                            text.strip(), float(score),
+                            (float(x.min()), float(y.min()), float(x.max()), float(y.max())),
+                        ))
+            return OcrEngineRunResult(detections, self.engine_name)
         except Exception as exc:
             return OcrEngineRunResult(
-                detections=[],
-                engine_name=self.engine_name,
-                degraded_reason=f"PaddleOCR inference failed ({type(exc).__name__}: {exc}).",
+                [], self.engine_name, f"OCR runtime unavailable ({type(exc).__name__})."
             )
 
 
@@ -214,7 +136,7 @@ class AdaptiveOcrRunner:
         unreadable_threshold: float = 0.45,
         lang: str = "en",
     ) -> None:
-        self._engine = engine or PaddleOcrEngine(lang=lang)
+        self._engine = engine or RapidOcrEngine()
         self._dpi_base = dpi_base
         self._dpi_forensic = max(dpi_base, dpi_forensic)
         self._low_conf = low_confidence_threshold
@@ -388,6 +310,8 @@ class AdaptiveOcrRunner:
 
         del prep.image
 
+        if not lines and not warnings:
+            warnings.append(f"OCR found no readable text on page {page_number}.")
         confs = [ln.confidence for ln in lines]
         mean_conf = round(sum(confs) / len(confs), 3) if confs else (0.0 if base_run.degraded_reason else None)
         min_conf = round(min(confs), 3) if confs else None
@@ -399,7 +323,7 @@ class AdaptiveOcrRunner:
             mean_confidence=mean_conf,
             min_confidence=min_conf,
             is_low_confidence=bool(mean_conf is not None and mean_conf < self._low_conf),
-            is_unreadable_suspect=bool(unreadable_regions or base_run.degraded_reason),
+            is_unreadable_suspect=bool(unreadable_regions or not lines),
             skew_angle_deg=profile_info.estimated_skew_deg,
             preprocessing_steps=list(prep.steps_applied),
         )

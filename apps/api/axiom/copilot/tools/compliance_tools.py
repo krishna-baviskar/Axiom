@@ -13,18 +13,17 @@ from axiom.copilot.tool_registry import CopilotToolRegistry, CopilotToolRuntime
 from axiom.persistence.models import Requirement
 
 
-def _tool_list_commercial_conditions(runtime: CopilotToolRuntime, _args: dict[str, Any]) -> CopilotToolResult:
+def _tool_list_commercial_conditions(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
     if not runtime.tender_id:
         return CopilotToolResult(tool_name="list_commercial_conditions", family="compliance", success=False, summary="No tender selected.", error="missing_tender_id")
-    rows = list(
-        runtime.db.scalars(
-            select(Requirement).where(
-                Requirement.tender_pack_id == runtime.tender_id,
-                Requirement.domain.in_(["commercial", "eligibility"]),
-                Requirement.effective_status == "effective",
-            )
-        ).all()
+    query = select(Requirement).where(
+        Requirement.tender_pack_id == runtime.tender_id,
+        Requirement.domain.in_(["commercial", "eligibility"]),
+        Requirement.effective_status == "effective",
     )
+    if category := args.get("category"):
+        query = query.where(Requirement.parameter_key == category)
+    rows = list(runtime.db.scalars(query).all())
     cits = build_citations_for_requirement_ids(runtime.db, tender_id=runtime.tender_id, requirement_ids=[r.id for r in rows], limit=40)
     return CopilotToolResult(
         tool_name="list_commercial_conditions",
@@ -35,6 +34,7 @@ def _tool_list_commercial_conditions(runtime: CopilotToolRuntime, _args: dict[st
                 {
                     "condition_id": r.id,
                     "parameter_key": r.parameter_key,
+                    "title": r.parameter_label,
                     "original_wording": r.original_wording,
                     "threshold": f"{r.original_value} {r.original_unit or ''}".strip(),
                     "normalized_threshold": f"{r.normalized_value_decimal} {r.normalized_unit or ''}".strip() if r.normalized_value_decimal else None,
@@ -87,10 +87,10 @@ def _tool_get_submission_deadlines(runtime: CopilotToolRuntime, _args: dict[str,
     return CopilotToolResult(
         tool_name="get_submission_deadlines",
         family="compliance",
-        summary=f"Extracted {len(dls.get('deadlines', []))} deadline / validity item(s).",
+        summary=f"Extracted {len(dls.get('items', []))} deadline / validity item(s).",
         data=dls,
         fact_kind="effective_requirement",
-        record_count=len(dls.get("deadlines", [])),
+        record_count=len(dls.get("items", [])),
     )
 
 
@@ -199,9 +199,10 @@ def _tool_get_unresolved_compliance_conditions(runtime: CopilotToolRuntime, _arg
 
 def register_compliance_tools(registry: CopilotToolRegistry) -> None:
     empty_obj = {"type": "object", "properties": {}}
+    condition_filter = {"type": "object", "properties": {"category": {"type": "string"}}}
     specs = [
-        ("list_commercial_conditions", "List all effective commercial and bidding requirements.", empty_obj, _tool_list_commercial_conditions),
-        ("list_critical_conditions", "List dealbreaker, critical, and high-risk bidding obligations.", empty_obj, _tool_list_critical_conditions),
+        ("list_commercial_conditions", "List all effective commercial and bidding requirements.", condition_filter, _tool_list_commercial_conditions),
+        ("list_critical_conditions", "List dealbreaker, critical, and high-risk bidding obligations.", condition_filter, _tool_list_critical_conditions),
         ("get_submission_deadlines", "Retrieve bid submission deadlines, validity periods, and schedule windows.", empty_obj, _tool_get_submission_deadlines),
         ("get_required_documents", "Return required tender submission checklist documents.", empty_obj, _tool_get_required_documents),
         ("evaluate_eligibility", "Evaluate three-valued Kleene eligibility (SATISFIED/UNSATISFIED/UNKNOWN) against manufacturer profile.", empty_obj, _tool_evaluate_eligibility),

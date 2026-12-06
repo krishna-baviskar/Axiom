@@ -1123,6 +1123,7 @@ def export_tender_pdf(
     tender_id: str,
     request: Request,
     persist: bool = Query(default=True),
+    executive_summary: bool = False,
     settings: Settings = Depends(get_app_settings),
     db: Session = Depends(get_db),
 ) -> Response:
@@ -1144,6 +1145,7 @@ def export_tender_pdf(
         compliance_payload=comp,
         engineering_payload=eng,
         zero_loss_payload=zl,
+        executive_summary=executive_summary,
     )
     html_text = build_tender_printable_html(
         export_payload=json_export,
@@ -1169,7 +1171,8 @@ def export_tender_pdf(
             details={"errors": rep_check.errors, "warnings": rep_check.warnings},
         )
     pack_title = _safe_header_filename((json_export.get("tender_pack") or {}).get("title") or "axiom_tender")
-    filename = f"{pack_title}_report.pdf"
+    variant = "executive_summary" if executive_summary else "report"
+    filename = f"{pack_title}_{variant}.pdf"
     if persist:
         _persist_export_artifact(
             db,

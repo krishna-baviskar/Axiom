@@ -20,6 +20,7 @@ dependencies = [
     "pydantic>=2.10.0,<3.0.0",
     "pydantic-settings>=2.7.0,<3.0.0",
     "pymupdf>=1.25.0",
+    "reportlab>=4.0,<5",
     "pypdf>=5.0.0",
     "pypdfium2>=4.30.0",
     "python-multipart>=0.0.18,<1.0.0",
@@ -39,8 +40,8 @@ vision = [
     "opencv-python-headless>=4.10.0",
 ]
 intelligence = [
-    "opencv-python>=4.10.0",
-    "paddleocr>=3.0.0",
+    "rapidocr>=3.10,<4",
+    "onnxruntime>=1.24,<2",
 ]
 
 [tool.setuptools.packages.find]

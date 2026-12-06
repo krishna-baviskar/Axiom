@@ -53,6 +53,7 @@ def _tech_req(
     wording: str | None = None,
 ) -> TechnicalRequirementIR:
     norm = normalize_engineering_quantity(val, unit)
+    source = wording or f"{param}: {val} {unit or ''}".strip()
     return TechnicalRequirementIR(
         requirement_id=f"req-{param}-{uuid.uuid4().hex[:6]}",
         tender_id="pack-p7",
@@ -60,7 +61,7 @@ def _tech_req(
         project_scope="pump" if pump_id else "project_wide",
         category=cat,
         canonical_parameter_name=param,
-        original_wording=wording or f"{param}: {val} {unit or ''}".strip(),
+        original_wording=source,
         original_value=val,
         original_unit=unit,
         normalized_value=norm.decimal_value if norm.decimal_value is not None else val,
@@ -68,6 +69,16 @@ def _tech_req(
         value_type=ParameterValueType.SCALAR,
         comparison_operator=op,
         operating_condition=OperatingCondition(case_name=case),
+        evidence_references=[EvidenceRef(
+            document_id="synthetic-spec",
+            evidence_id="synthetic-evidence",
+            source_fragment_id="synthetic-clause",
+            coordinate=DocumentCoordinate(document_id="synthetic-spec", page_number=1),
+            exact_supporting_text=source,
+            text_span=TextSpanOffset(char_start=0, char_end=len(source)),
+            extraction_method=ExtractionMethod.RULES_DETERMINISTIC,
+            source_content_hash="a" * 64,
+        )],
     )
 
 

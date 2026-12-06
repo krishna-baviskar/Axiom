@@ -8,6 +8,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from axiom.authority.amendment_parser import AmendmentChangeType, AmendmentInstruction
+from axiom.compliance.deadline_tracker import match_schedule_label, parse_schedule_date
 from axiom.compliance.models import CommercialCategory, CommercialConditionModel
 from axiom.documents.coordinates import DocumentCoordinate, TextSpanOffset
 from axiom.documents.document_index import DocumentIndex
@@ -121,21 +122,13 @@ def _commercial_matches_instruction(
         }:
             return False
     if ins.change_type == AmendmentChangeType.DEADLINE_EXTENSION:
-        old_dl = (ins.old_value_text or "").strip().lower()
-        cond_txt = f"{cond.deadline or ''} {cond.original_obligation}".lower()
-        if old_dl and old_dl in cond_txt:
-            return True
-        if (
-            "bid submission" in (ins.original_wording or "").lower()
-            and ("bid submission" in cond_txt or "last date of submission" in cond_txt)
-        ):
-            return True
-        if (
-            "bid opening" in (ins.original_wording or "").lower()
-            and ("bid opening" in cond_txt or "technical bid opening" in cond_txt)
-        ):
-            return True
-        return False
+        old_date = parse_schedule_date(ins.old_value_text or "")
+        current_date = parse_schedule_date(cond.deadline or cond.original_obligation)
+        if not old_date or old_date != current_date:
+            return False
+        amendment_label = match_schedule_label(ins.original_wording)
+        condition_label = match_schedule_label(cond.original_obligation)
+        return bool(amendment_label and condition_label and amendment_label[0] == condition_label[0])
     if ins.target_parameter_hint and cond.category.value == ins.target_parameter_hint:
         return True
     if ins.affected_clause_ref:
@@ -300,7 +293,13 @@ def apply_amendments(
                 res.revisions_recorded += 1
 
             elif ins.change_type in {AmendmentChangeType.REPLACEMENT, AmendmentChangeType.QUANTITY_CHANGE} and ins.new_value_text:
-                cands = discover_candidates(ins.new_value_text)
+                candidate_text = re.sub(
+                    r"(?<=\d)\s*([A-Za-z/%0-9\u00b3]+)\s+(to|[-\u2013\u2014])\s*(?=[+-]?\d+(?:[.,]\d+)?\s*\1\b)",
+                    r" \2 ",
+                    ins.new_value_text,
+                    flags=re.I,
+                )
+                cands = discover_candidates(candidate_text)
                 if cands.ranges:
                     rng = cands.ranges[0]
                     lo_norm = normalize_measurement(rng.lower_str or "", rng.raw_unit, preferred_target_unit=req.normalized_unit)
@@ -311,6 +310,8 @@ def apply_amendments(
                     req.normalized_unit = lo_norm.normalized_unit
                     req.lower_bound = lo_norm.normalized_decimal
                     req.upper_bound = hi_norm.normalized_decimal
+                    req.value_type = ParameterValueType.RANGE
+                    req.comparison_operator = ComparisonOperator.BETWEEN
                 elif cands.scalars:
                     sc = cands.scalars[0]
                     norm = normalize_measurement(sc.raw_value, sc.raw_unit, preferred_target_unit=req.normalized_unit)
@@ -376,8 +377,8 @@ def apply_amendments(
             matched_any = True
             prev_c = str(cond.threshold or cond.deadline or cond.required_action[:80])
             if ins.change_type == AmendmentChangeType.DEADLINE_EXTENSION and ins.new_value_text:
+                prev_c = cond.deadline or ins.old_value_text or cond.original_obligation
                 cond.deadline = ins.new_value_text
-                cond.original_obligation = ins.new_value_text if "Revised provision:" in ins.original_wording or ins.original_wording.startswith("Sr.") else ins.original_wording
                 cond.effective_version += 1
                 cond.revision_history.append(
                     RequirementRevisionRecord(

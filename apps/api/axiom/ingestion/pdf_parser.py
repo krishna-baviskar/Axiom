@@ -27,7 +27,7 @@ from axiom.ingestion.quality_assessor import NativePageAssessment, assess_native
 from axiom.ingestion.table_extractor import extract_tables_from_pdf_page
 from axiom.security.prompt_guard import scan_untrusted_text_flags
 
-PARSER_VERSION = "axiom-pdf-v1"
+PARSER_VERSION = "axiom-pdf-v2"
 
 
 @dataclass(slots=True)

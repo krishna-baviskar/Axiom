@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+import re
 from decimal import Decimal
 
 from axiom.compliance.models import CommercialConditionModel
@@ -11,16 +11,7 @@ from axiom.engineering.normalization import normalize_engineering_quantity
 from axiom.entities.models import PumpEntityModel, PumpLifecycleClass
 from axiom.entities.quantity_resolver import ReconciledQuantities
 from axiom.requirements.models import ComparisonOperator, RequirementCategory, RequirementModality, TechnicalRequirementIR
-from axiom.requirements.statuses import EffectiveState
-
-
-def _float_val(req: TechnicalRequirementIR) -> float | None:
-    if isinstance(req.normalized_value, Decimal):
-        return float(req.normalized_value)
-    conv = normalize_engineering_quantity(req.original_value, req.original_unit, target_unit=req.normalized_unit)
-    if conv.decimal_value is not None:
-        return float(conv.decimal_value)
-    return None
+from axiom.requirements.statuses import DataOriginKind, EffectiveState
 
 
 _NON_PHYSICAL_INDEX_KEYS: frozenset[str] = frozenset(
@@ -75,7 +66,11 @@ def compile_scope_constraints(
     pump: PumpEntityModel | None = None,
     reconciled_qty: ReconciledQuantities | None = None,
 ) -> list[TrackedConstraint]:
-    """Compile linear real bounds, integer quantity balances, and exclusive categoricals per scope."""
+    """Compile engineering bounds and quantity balances per scope.
+
+    Commercial conditions are evaluated by the compliance subsystem. The optional
+    argument is retained for callers using the previous signature.
+    """
     constraints: list[TrackedConstraint] = []
     idx = 0
 
@@ -90,7 +85,13 @@ def compile_scope_constraints(
             RequirementCategory.MATERIALS,
         }:
             continue
-        if req.effective_state != EffectiveState.EFFECTIVE or req.modality == RequirementModality.INFORMATIONAL:
+        if (req.modality != RequirementModality.MANDATORY
+            or req.origin_kind == DataOriginKind.EXTRACTED_OBSERVATION
+            or not req.evidence_references
+            or req.exceptions or req.dependencies or req.logical_expression or req.tolerance
+            or req.applicability.condition_note or req.applicability.excluded_tags
+            or req.associated_pump_id not in {None, scope_id}
+            or req.is_custom_unseen_parameter):
             continue
         p_key = req.canonical_parameter_name
         if p_key in _NON_PHYSICAL_INDEX_KEYS or p_key.startswith(("sr_", "sl_", "item_no", "date_")):
@@ -100,16 +101,18 @@ def compile_scope_constraints(
         # Historical/seasonal sampling logs (e.g. monthly water pH series) are observations, not conflicting equalities
         if p_key == "fluid_ph" and re.search(r"\b(?:month|date\s+of\s+sampling|minimum|maximum|average)\b", req.original_wording, re.I):
             continue
-        # Unitless custom free-text rows or time-window schedules are not Z3 engineering quantity bounds
-        if req.is_custom_unseen_parameter and (
-            not req.normalized_unit and not req.original_unit
-            or str(req.original_unit or "").lower() in {"hrs", "hours", "days", "weeks", "months", "years"}
-        ):
-            continue
         # Multi-applicable lists (multiple test/design standards or operating range summaries) are not mutually exclusive equalities
         if p_key in {"design_standard", "applicable_standard", "operating_head_range", "fluid_characteristics", "fluid_type"}:
             continue
-        var_name = f"{scope_id}__{p_key}"
+        unit = normalize_engineering_quantity(
+            req.original_value, req.original_unit, target_unit=req.normalized_unit
+        )
+        if unit.error_note or unit.ambiguous_unit_note:
+            continue
+        applicability = (req.applicability.scope_kind, sorted(req.applicability.applies_to_tags))
+        operating_case = req.operating_condition.model_dump_json() if req.operating_condition else ""
+        unit_key = req.normalized_unit if isinstance(req.normalized_value, Decimal) else unit.canonical_unit
+        var_name = str((scope_id, req.category.value, p_key, unit_key, operating_case, applicability))
 
         if req.lower_bound is not None and req.upper_bound is not None:
             idx += 1
@@ -119,10 +122,10 @@ def compile_scope_constraints(
                     scope_id=scope_id,
                     parameter_key=p_key,
                     requirement_id=req.requirement_id,
-                    description=f"{p_key} >= {float(req.lower_bound)} ({req.original_wording[:80]})",
+                    description=f"{p_key} >= {req.lower_bound} ({req.original_wording[:80]})",
                     predicate_kind="bounds_gte",
                     variable_name=var_name,
-                    rhs_value=float(req.lower_bound),
+                    rhs_value=req.lower_bound,
                 )
             )
             idx += 1
@@ -132,54 +135,38 @@ def compile_scope_constraints(
                     scope_id=scope_id,
                     parameter_key=p_key,
                     requirement_id=req.requirement_id,
-                    description=f"{p_key} <= {float(req.upper_bound)} ({req.original_wording[:80]})",
+                    description=f"{p_key} <= {req.upper_bound} ({req.original_wording[:80]})",
                     predicate_kind="bounds_lte",
                     variable_name=var_name,
-                    rhs_value=float(req.upper_bound),
+                    rhs_value=req.upper_bound,
                 )
             )
             continue
 
-        val = _float_val(req)
-        if val is not None:
-            if req.comparison_operator in {ComparisonOperator.GTE, ComparisonOperator.GT}:
-                pk = "bounds_gte"
-                rhs = val + (1e-4 if req.comparison_operator == ComparisonOperator.GT else 0.0)
-            elif req.comparison_operator in {ComparisonOperator.LTE, ComparisonOperator.LT}:
-                pk = "bounds_lte"
-                rhs = val - (1e-4 if req.comparison_operator == ComparisonOperator.LT else 0.0)
-            else:
-                pk = "bounds_eq"
-                rhs = val
-            idx += 1
-            constraints.append(
-                TrackedConstraint(
-                    assertion_id=f"c_{idx}_{req.requirement_id[:8]}",
-                    scope_id=scope_id,
-                    parameter_key=p_key,
-                    requirement_id=req.requirement_id,
-                    description=f"{p_key} {req.comparison_operator.value} {rhs} [{req.original_wording[:80]}]",
-                    predicate_kind=pk,
-                    variable_name=var_name,
-                    rhs_value=rhs,
-                )
+        val = req.normalized_value if isinstance(req.normalized_value, Decimal) else unit.decimal_value
+        predicate = {
+            ComparisonOperator.EQ: "bounds_eq",
+            ComparisonOperator.GTE: "bounds_gte",
+            ComparisonOperator.GT: "bounds_gt",
+            ComparisonOperator.LTE: "bounds_lte",
+            ComparisonOperator.LT: "bounds_lt",
+            ComparisonOperator.NEQ: "bounds_neq",
+        }.get(req.comparison_operator)
+        if predicate is None or val is None or not val.is_finite():
+            continue
+        idx += 1
+        constraints.append(
+            TrackedConstraint(
+                assertion_id=f"c_{idx}_{req.requirement_id[:8]}",
+                scope_id=scope_id,
+                parameter_key=p_key,
+                requirement_id=req.requirement_id,
+                description=f"{p_key} {req.comparison_operator.value} {val} {unit_key or ''} [{req.original_wording[:80]}]",
+                predicate_kind=predicate,
+                variable_name=var_name,
+                rhs_value=val,
             )
-
-        # Exclusive categorical specifications (materials, voltage codes, etc.)
-        if p_key in {"casing_material", "impeller_material", "shaft_material"} and req.original_value.strip():
-            idx += 1
-            constraints.append(
-                TrackedConstraint(
-                    assertion_id=f"c_{idx}_{req.requirement_id[:8]}",
-                    scope_id=scope_id,
-                    parameter_key=p_key,
-                    requirement_id=req.requirement_id,
-                    description=f"{p_key} == '{req.original_value.strip()}'",
-                    predicate_kind="exclusive_value",
-                    variable_name=var_name,
-                    rhs_value=req.original_value.strip().lower(),
-                )
-            )
+        )
 
     # Integer duty / standby / supply balance constraints
     if pump and pump.lifecycle_classification == PumpLifecycleClass.NEW_EQUIPMENT and reconciled_qty:
@@ -232,47 +219,6 @@ def compile_scope_constraints(
                         predicate_kind="bounds_eq",
                         variable_name=vname,
                         rhs_value=float(qval),
-                    )
-                )
-
-    # Mandatory commercial numeric bounds & exclusivity
-    if commercial_conditions:
-        by_cat: dict[str, list[CommercialConditionModel]] = defaultdict(list)
-        for c in commercial_conditions:
-            if c.effective_state == EffectiveState.EFFECTIVE and c.criticality.value in {"dealbreaker", "high"}:
-                by_cat[c.category.value].append(c)
-
-        for cat_key, group in sorted(by_cat.items()):
-            # 'arbitrary_custom' collects heterogeneous commercial clauses; they do not share one single numeric variable
-            if cat_key == "arbitrary_custom":
-                continue
-            for cond in group:
-                if cond.threshold is None:
-                    continue
-                val_dec = cond.normalized_threshold
-                if val_dec is None:
-                    val_dec = normalize_engineering_quantity(str(cond.threshold), cond.measurement_unit).decimal_value
-                if val_dec is None:
-                    continue
-                fval = float(val_dec)
-                var_name = f"comm__{cat_key}"
-                if cond.operator in {ComparisonOperator.GTE, ComparisonOperator.GT}:
-                    pk = "bounds_gte"
-                elif cond.operator in {ComparisonOperator.LTE, ComparisonOperator.LT}:
-                    pk = "bounds_lte"
-                else:
-                    pk = "bounds_eq"
-                idx += 1
-                constraints.append(
-                    TrackedConstraint(
-                        assertion_id=f"cm_{idx}_{cond.condition_id[:8]}",
-                        scope_id=scope_id,
-                        parameter_key=cat_key,
-                        requirement_id=cond.condition_id,
-                        description=f"Commercial {cat_key} {cond.operator.value} {fval} ({cond.original_obligation[:80]})",
-                        predicate_kind=pk,
-                        variable_name=var_name,
-                        rhs_value=fval,
                     )
                 )
 

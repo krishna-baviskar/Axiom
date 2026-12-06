@@ -40,12 +40,11 @@ def run_engineering_validation(
 ) -> EngineeringValidationReport:
     """Execute isolated, reproducible deterministic engineering and Z3 constraint proofs."""
     active_tech = [r for r in technical_requirements if r.effective_state == EffectiveState.EFFECTIVE]
-    active_comm = [c for c in (commercial_conditions or []) if c.effective_state == EffectiveState.EFFECTIVE]
 
     cache_key = compute_engineering_cache_key(
         {
             "tender_id": tender_id,
-            "rule_vers": "1.0.0",
+            "rule_vers": "2.0.0",
             "pumps": [(p.pump_id, p.lifecycle_classification.value, p.equipment_tags) for p in pumps],
             "qtys": [
                 (
@@ -65,13 +64,9 @@ def run_engineering_validation(
                     r.original_unit,
                     str(r.normalized_value),
                     r.comparison_operator.value,
-                    r.operating_condition.case_name if r.operating_condition else "",
+                    r.model_dump_json(),
                 )
                 for r in active_tech
-            ],
-            "comm": [
-                (c.condition_id, c.category.value, str(c.threshold), c.operator.value)
-                for c in active_comm
             ],
         }
     )
@@ -164,7 +159,6 @@ def run_engineering_validation(
         constraints = compile_scope_constraints(
             scope_id=scope_key,
             technical_requirements=sc_reqs,
-            commercial_conditions=active_comm if pump_obj == scopes_to_evaluate[0][3] else None,
             pump=pump_obj,
             reconciled_qty=quantities_by_pump.get(pid) if pid else None,
         )

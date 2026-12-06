@@ -116,8 +116,8 @@ def get_system_info(
     degraded: list[str] = []
     if settings.ai_provider == "rules_only":
         degraded.append("AI extraction configured in deterministic rules_only mode.")
-    if settings.ocr_enabled and importlib.util.find_spec("paddleocr") is None:
-        degraded.append("OCR runtime package paddleocr is not installed.")
+    if settings.ocr_enabled and any(importlib.util.find_spec(pkg) is None for pkg in ("rapidocr", "onnxruntime")):
+        degraded.append("OCR requires RapidOCR and ONNX Runtime.")
     if importlib.util.find_spec("pymupdf") is None:
         degraded.append("PyMuPDF is not installed; PDF processing uses fallback adapters.")
     if importlib.util.find_spec("pint") is None:

@@ -1,0 +1,6 @@
+Fictional North Basin transfer station
+Technical specification
+
+Supply two new centrifugal water transfer pumps, tag NB-421A/B, configured for one working unit and one standby unit.
+Rated flow is 90 m3/h per pump at 37 m differential head. Motor supply is 400 V, 50 Hz.
+Submit the manufacturer's pump performance curve with the bid. Existing sump drainage units remain in service and are excluded from this scope.

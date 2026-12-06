@@ -418,6 +418,16 @@ def build_query_plan(
             purpose="Direct source verification",
         )
 
+    elif primary == "commercial_compliance" and "financial eligibility" in question.casefold():
+        _add_step(
+            plan,
+            step_id="financial_eligibility",
+            tool_name="list_commercial_conditions",
+            arguments={"category": "financial_eligibility"},
+            description="Read all persisted financial eligibility clauses.",
+            purpose="Financial eligibility requirements",
+        )
+
     elif primary in {"important_conditions", "commercial_compliance"}:
         is_important = primary == "important_conditions" or bool((st.filters if st else {}).get("only_important"))
         _add_step(

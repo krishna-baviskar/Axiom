@@ -582,3 +582,32 @@ def test_phase13_market_intelligence_excludes_synthetic_separates_observations_a
 
         m_b_cross = client.get(f"/api/v1/market-intelligence?workspace_id={ws_a}")
         assert m_b_cross.status_code == 403
+
+
+def test_pdf_preserves_late_records_and_reads_live_compliance_fields() -> None:
+    import pymupdf
+
+    obligations = [
+        {"id": f"internal-{i}", "parameter_label": "Contract clause", "original_wording": f"Bidder obligation {i}"}
+        for i in range(40)
+    ]
+    payload = {
+        "tender_pack": {"title": "Verification tender"},
+        "commercial_conditions": obligations,
+        "effective_technical_requirements": [
+            {"parameter_label": f"Hydraulic field {i}", "original_value": str(i)}
+            for i in range(40)
+        ],
+    }
+    compliance = {
+        "deadlines": {"items": [{"title": "Online bid", "raw_value": "11 March 2031 at 14:45"}]},
+        "eligibility_items": [
+            {"condition_id": "internal-39", "evaluation": {"truth_value": "unknown"}}
+        ],
+    }
+    with pymupdf.open(stream=build_tender_pdf_bytes(export_payload=payload, compliance_payload=compliance)) as report:
+        text = "\n".join(page.get_text() for page in report)
+    assert "Bidder obligation 39" in text
+    assert "Hydraulic field 39" in text
+    assert "11 March 2031 at 14:45" in text
+    assert "internal-39" not in text

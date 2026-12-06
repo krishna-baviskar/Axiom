@@ -67,9 +67,9 @@ class TrackedConstraint(BaseModel):
     parameter_key: str
     requirement_id: str | None = None
     description: str
-    predicate_kind: Literal["bounds_gte", "bounds_lte", "bounds_eq", "qty_sum", "qty_nonneg", "date_order", "exclusive_value"]
+    predicate_kind: Literal["bounds_gte", "bounds_lte", "bounds_eq", "bounds_gt", "bounds_lt", "bounds_neq", "qty_sum", "qty_nonneg", "date_order", "exclusive_value"]
     variable_name: str
-    rhs_value: float | str | None = None
+    rhs_value: Decimal | float | str | None = None
     secondary_var: str | None = None
     group_key: str | None = None
 

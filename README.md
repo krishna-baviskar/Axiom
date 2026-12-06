@@ -1,146 +1,102 @@
 # AXIOM — Zero-Loss Industrial Tender Intelligence
 
-AXIOM transforms complex multi-document pump tender specifications, BOQs, datasheets, scanned pages, engineering diagrams, and addenda into audited, evidence-backed requirements, physics-verified feasibility findings, executable commercial compliance verdicts, and structured Excel/JSON/PDF deliverables.
+## Run AXIOM first
 
-## Core Capabilities
-
-- **AXIOM Core (Zero-Loss Self-Reconciliation)**: Conservation-of-requirements ledger, span-level coverage masks with protected qualifier guards (exceptions, negations, deadlines, consequences), residual obligation recovery, structured reverse reconstruction diffs, double-entry requirement/source verification, and priority-budgeted information-debt review scheduling.
-- **Deterministic Engineering Proof Engine**: Controlled **Pint** + **Decimal** engineering-unit normalization, hydraulic/shaft power ($P_{hyd} = \rho g Q H / 1000$), NPSH/efficiency/motor checks, operating-case isolation, **Z3** `SUBSET_MINIMAL_CONFLICT` core isolation, and isolated counterfactual simulations. Missing data is explicitly marked `not_stated` / `indeterminate_missing_data` — never guessed.
-- **Executable Compliance & Authority Precedence**: Content-based precedence graphs (`corrigendum` > `datasheet` > `boq` > `main_spec`), surgical scope-matched amendments with revision history, **Kleene 3-valued ASTs** (`SATISFIED` / `UNSATISFIED` / `UNKNOWN`) preserving `OR` alternatives, lifecycle classification (`new_equipment`, `existing_equipment`, `dismantle`, `spare_parts`, `services`, `unrelated`, `superseded`), and evidence-cited pre-bid clarification generation.
-- **HyperCore Adaptive Execution**: Directed task DAG scheduler, `Fast` / `Balanced` / `Forensic` execution profiles, disk fragment/proof caching, SQLite FTS5 search indexing, adaptive OCR escalation, and **9-step incremental addendum compilation** reusing untouched documents.
-- **Universal AI Gateway (`docs/AI_GATEWAY.md`) & AXIOM Copilot (`docs/COPILOT_ARCHITECTURE.md`)**: Shared 6-provider Gateway (`local_only` / `rules_only` default) plus a persistent right-side **AXIOM Copilot** agentic sidebar across all workspace pages using 68+ allowlisted domain/proof/navigation tools, FTS5 retrieval, source citations, SSE streaming, and revision-aware answer verification.
-
----
-
-## Supported Inputs & Guardrails
-
-| Format | Parser Stack | Security & Resource Guardrails |
-|---|---|---|
-| **PDF** (`.pdf`) | PyMuPDF (`pymupdf`) + selective `pdfplumber` tables + OpenCV/PaddleOCR | Page limit (`AXIOM_MAX_PDF_PAGES=500`), magic-byte verification, adaptive raster DPI cap |
-| **Spreadsheets** (`.xlsx`, `.xlsm` rejected if macro-bearing) | `openpyxl` (`data_only=False`/`True`, `read_only=False` for merged-range resolution) | Blocks `xl/vbaProject.bin`, `activeX`, `macrosheets`; cell budget (`250,000`/sheet); formula neutralization on export |
-| **Images / Scans** (`.png`, `.jpg`, `.jpeg`) | OpenCV preprocessing + lazy `PaddleOCR` | Pixel ceiling (`80,000,000` px), rotation/blur quality scoring |
-| **Text / Archives** (`.txt`, `.csv`, `.zip`) | Normalized fragment canonicalizer / safe ZIP unpacker | Upload size ceiling (`100 MB`), `resolve_confined_path`, ZIP traversal/symlink/ratio-bomb protection |
-
----
-
-## Quick Start
-
-### Option A — Native Windows Local Development (Loopback Default)
-
-#### Prerequisites
-- Python 3.12+ (tested on Python 3.14.2) with `apps/api/.venv`
-- Node.js 22+ & npm 10+
-
-#### Setup & Run
+**Windows PowerShell, from the repository root.** If the project is already set up, run the last command. If the services are already running, open the dashboard directly.
 
 ```powershell
-# 1. Configure environment (keep secrets out of Git)
-Copy-Item .env.example .env
-
-# 2. Backend virtual environment & dependencies (includes Pint, Z3, PyMuPDF, OpenCV, PaddleOCR)
-python -m venv apps/api/.venv --system-site-packages
-apps\api\.venv\Scripts\python.exe -m pip install -e "apps/api[dev,intelligence]"
-
-# 3. Database migration (SQLite WAL + FTS5 under ./var/data/axiom.db)
-apps\api\.venv\Scripts\python.exe scripts/axiom.py migrate
-
-# 4. Frontend dependencies & OpenAPI contract sync
-npm --prefix apps/web install
-apps\api\.venv\Scripts\python.exe scripts/axiom.py sync-contracts
-
-# 5. Launch API (127.0.0.1:8000) and Next.js workspace UI (127.0.0.1:3000)
-powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+python -m venv apps/api/.venv
+& apps/api/.venv/Scripts/python.exe -m pip install -e "apps/api[dev,intelligence]"
+npm.cmd --prefix apps/web ci
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1
 ```
 
-Open `http://127.0.0.1:3000` for the landing page, or `http://127.0.0.1:3000/dashboard` for the workbench.
+Open the [dashboard](http://127.0.0.1:3000/dashboard). Check the [API readiness response](http://127.0.0.1:8000/ready) or [interactive API docs](http://127.0.0.1:8000/docs). The launcher applies Alembic migrations and starts both services on loopback. Use the default `rules_only` setup to evaluate AXIOM without an AI provider key.
 
-### Option B — Reproducible Docker Compose (Local Loopback)
+For Docker, two-terminal startup, setup checks and a first synthetic run, see [Quickstart](QUICKSTART.md).
 
-```bash
-cp .env.example .env
-docker compose up --build
+![AXIOM blueprint showing the path from tender documents through requirement processing to evidence-backed outputs](docs/assets/branding/axiom-banner.svg)
+
+*An evidence-driven, self-reconciling, physics-aware industrial tender requirement compiler.*
+
+## Overview
+
+AXIOM helps Sales Engineers turn multi-document pump procurement tenders into evidence-linked technical requirements, commercial obligations, amendment histories, and findings. Tender evaluation spans drawings, BOQs, scans and contract clauses, where overlooked quantities, conflicting scopes or superseded conditions can change a quotation. AXIOM tracks how it accounted for source material, tests supported engineering constraints, and exposes remaining questions. **Zero-Loss is the design objective.** Fragment accounting measures the ledger’s disposition coverage and cannot establish complete semantic recall.
+
+[Workflow](#workflow) · [Capabilities and limits](#capabilities-and-limits) · [Architecture](#architecture) · [Outputs](#outputs) · [Privacy and AI](#privacy-and-ai) · [Verification](#verification) · [Documentation](#documentation) · [Maintainer](#maintainer)
+
+## Workflow
+
+1. Upload digital or scanned PDFs, XLSX, PNG/JPEG, TXT, or an eligible ZIP. Select an execution profile and review processing authorization.
+2. Start analysis. Review the supply scope, pump quantities, and technical or commercial records surfaced in the workspace.
+3. Follow evidence back to the source. Inspect amendments, unresolved information, and the engineering inputs behind findings.
+4. Ask Copilot a focused question, or export PDF, Excel, and JSON for review.
+
+## Capabilities and limits
+
+| Area | Implemented and exercised | Review boundaries |
+| --- | --- | --- |
+| Document intelligence | Validated uploads and archives, native PDF and XLSX parsing, adaptive local OCR, source fragments and coordinates | OCR symbols, difficult layouts, and spreadsheet formula intent can remain unresolved |
+| Pump intelligence | Lifecycle separation, tag grouping, quantities, typed technical extraction and source references | Full field-level recall and every alternate operating point require review |
+| Commercial and authority | Commercial wording, deadline views, eligibility evaluation, checklists, revision history and targeted amendment matching | Coverage varies by source. Copilot omitted a financial qualification clause in the private evaluation |
+| Zero-Loss and engineering | Disposition ledger, span residuals, source/claim accounting, reverse reconstruction, priority review, deterministic checks and Z3 cores | Coverage is a diagnostic. Feasibility depends on validated inputs, applicable rules and manufacturer curves |
+| Workspace and delivery | Dashboard, Pump Explorer, Evidence Explorer, compliance, engineering, revisions, Copilot, PDF/Excel/JSON | A single persisted output snapshot shared across every surface remains planned |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["Sales Engineer"] --> W["Next.js workspace"]
+    W --> API["FastAPI modular monolith"]
+    API --> H["HyperCore execution"]
+    H --> A["AXIOM Core extraction and reconciliation"]
+    A --> P["Engineering and compliance checks"]
+    A --> G["Universal AI Gateway"]
+    API <--> D["SQLAlchemy and SQLite"]
+    P --> D
+    API --> O["Dashboard, Copilot and exports"]
 ```
 
-Optional local Ollama sidecar (`--profile ollama`):
+**AXIOM Core** combines deterministic extraction, evidence grounding, and residual review. **HyperCore** coordinates profile-aware jobs, bounded processing, content-addressed caches and incremental updates. **AXIOM Copilot** uses authorized, typed tools and the **Universal AI Gateway** to answer questions with citations. [Architecture](docs/ARCHITECTURE.md) · [Processing diagrams](docs/SYSTEM_DESIGN.md) · [Algorithm references](docs/ALGORITHMS.md)
 
-```bash
-AXIOM_AI_PROVIDER=ollama AXIOM_OLLAMA_ENDPOINT=http://ollama:11434 \
-  docker compose --profile ollama up --build
-```
+## Product walkthrough
 
-### Option C — Authenticated Hosted / Production Docker Override
+![Pump details for a synthetic tender, including lifecycle, hydraulic parameters and evidence controls](docs/assets/screenshots/pump-detail.png)
 
-Public or team-exposed deployments MUST require authentication, HTTPS cookies, and explicit origins via [`compose.hosted.yaml`](compose.hosted.yaml):
+[More synthetic screenshots](docs/assets/screenshots/README.md).
 
-```bash
-export AXIOM_AUTH_TOKEN_SECRET="$(openssl rand -hex 32)"
-export AXIOM_CREDENTIAL_ENCRYPTION_KEY="$(openssl rand -hex 32)"
-export AXIOM_ALLOWED_ORIGINS='["https://axiom.example.com"]'
-export NEXT_PUBLIC_API_BASE_URL="https://axiom.example.com"
-docker compose -f compose.yaml -f compose.hosted.yaml up --build -d
-```
+## Outputs
 
-> Startup intentionally **fails closed** in `hosted` / `production` modes if `AXIOM_AUTH_MODE=disabled`, `AXIOM_AUTH_TOKEN_SECRET < 16 chars`, or `AXIOM_ALLOWED_ORIGINS` contains `*`.
+| Format | Intended use |
+| --- | --- |
+| PDF | Review pump-group specifications, key dates, commercial wording, revisions, findings, source evidence and unresolved information |
+| Executive PDF | Concise supply and dated milestone overview through the PDF API’s `executive_summary=true` option |
+| Excel | Filter and review tabular requirements, evidence, checklist items, amendments and the conservation ledger |
+| JSON | Integrate structured `axiom-export-v2` records and database-ready tables |
 
----
+See [Output compiler and format boundaries](docs/OUTPUT_COMPILER.md) and the [private-run verification summary](docs/OUTPUT_QUALITY_REPORT.md). Confidential output artifacts remain local.
 
-## Usage Walkthrough
+## Privacy and AI
 
-1. **Create Tender Pack (`/tenders/new`)**: Upload base PDFs, Excel BOQs, datasheets, raster scans, and addenda. Select `Fast`, `Balanced`, or `Forensic` profile and confirm local vs authorized external AI data policy.
-2. **Inspect Live Processing & Pumps (`/tenders/[id]/processing`, `/pumps`)**: Follow SSE stage progress, review consolidated pump tags separated from existing/dismantled assets, and trace normalized units (`m^3/h`, `m`, `kW`, `bar`).
-3. **Audit Zero-Loss & Engineering (`/zero-loss`, `/engineering`)**: Inspect span coverage masks, residual recoveries, Z3 `unsat_core` conflict sets, and run hypothetical counterfactual duty scenarios safely without corrupting source facts.
-4. **Apply Subsequent Addenda (`/revisions`, `/clarifications`)**: Upload new corrigenda mid-workflow, trigger HyperCore incremental recompilation (`POST /api/v1/tenders/{id}/hypercore/incremental-run`), confirm only targeted requirements revise cleanly, and resolve generated pre-bid clarifications.
-5. **Export (`json`, `xlsx`, `pdf`) (`/export`)**: Download schema-validated `axiom-export-v2` JSON (paired with 13 database-ready warehouse tables), formula-safe multi-sheet Excel summary workbook, or printable PDF engineering report.
+The native quickstart binds to loopback and uses local rules. For authorized optional inference, use **Settings → AI Providers** and test the selected provider. Provider credentials are handled on the backend. Hosted use requires reviewing authentication, explicit origins, secrets and TLS. [AI Gateway setup](docs/AI_GATEWAY.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md)
 
----
+## Verification
 
-## Runtime AI Providers & Privacy Modes
+The last full backend result recorded for the output repair was **116 passed, 1 skipped**. Frontend Vitest recorded **28 passed**. A synthetic Playwright run verified the browser workflow and hosted authentication. The external live AI test is opt-in. [Test commands and results](docs/TESTING.md) · [Synthetic benchmark methodology](docs/BENCHMARKS.md) · [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 
-- **`local_only` / `rules_only` (Default)**: Confidential tender analysis executes locally by default; zero external data leaves the host, and `:cloud` proxy tags in Ollama are automatically rejected under strict local mode.
-- **Six Gateway Providers (`docs/AI_GATEWAY.md`)**: Supports **Local Ollama** (`http://localhost:11434`), **Ollama Cloud API** (`https://ollama.com`), **OpenRouter** (`https://openrouter.ai/api/v1` with dynamic `/models` discovery & pricing), **OpenCode Zen** (`https://opencode.ai/zen/v1` with multi-protocol dispatch across `/responses`, `/messages`, `:generateContent`, and `/chat/completions`), **Google Gemini**, and configurable **OpenAI-compatible** URLs (`CUSTOM_AI_BASE_URL`).
-- **Cloud Authorization & Budget Controls**: External cloud calls require explicit `AXIOM_ALLOW_CLOUD_PROCESSING=true`, acknowledged workspace consent per provider, and `external_data_authorized=true` per run. Configure providers, routing profiles (`Local Private`, `Free Cloud`, `Balanced`, `High Accuracy`, `Custom`), fallback chains, and spend caps cleanly from **Settings → AI Providers / Model Routing / Fallback Configuration / Processing Budgets**.
+## Documentation
 
----
+- [Documentation index](docs/README.md)
+- [Evaluator guide](docs/EVALUATOR_GUIDE.md), [five-minute demonstration](docs/DEMONSTRATION_SCRIPT.md), and [challenge mapping](docs/CHALLENGE_REQUIREMENTS_MAPPING.md)
+- **Submission safety:** see the [local export findings](docs/DOCUMENTATION_AUDIT.md#submission-blocker) before sharing the original working checkout.
+- [Submission notes](NOTES.md), [interview guide](docs/INTERVIEW_GUIDE.md), and [documentation audit](docs/DOCUMENTATION_AUDIT.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md)
 
-## Verification, Demo & Benchmark Commands
+## Maintainer
 
-```bash
-# Runnable CLI Demo (end-to-end ingestion, physics/Z3, surgical addendum, exports)
-apps/api/.venv/Scripts/python.exe scripts/run_demo.py
+**Krishna Somnath Baviskar** · Computer Engineering student with an academic background in Mechanical Engineering. AXIOM was individually developed with AI-assisted development where applicable. It brings together software, AI and industrial engineering for practical tender interpretation.
 
-# Lint (Python compileall, TypeScript tsc, ESLint)
-apps/api/.venv/Scripts/python.exe scripts/axiom.py lint
+[Email](mailto:krishnabaviskar40@gmail.com) · [GitHub](https://github.com/krishna-baviskar) · [LinkedIn](https://www.linkedin.com/in/krishna-baviskar/)
 
-# Backend pytest suite (unit, integration, property-based Hypothesis, API contracts, security)
-apps/api/.venv/Scripts/python.exe -m pytest apps/api/tests -v
-
-# Frontend Vitest suite & production build
-npm --prefix apps/web run test
-npm --prefix apps/web run build
-
-# Full-stack live Playwright E2E journey (FastAPI + Next.js production server)
-apps/api/.venv/Scripts/python.exe scripts/verify_e2e_playwright.py
-
-# Synthetic Benchmark & 21-Mutation Suite (never touches confidential data)
-apps/api/.venv/Scripts/python.exe benchmarks/run_benchmark.py --suite all --seeds 42 101 --repeats 2
-```
-
----
-
-## Repository Structure
-
-```
-CAE/
-├── apps/
-│   ├── api/                 # FastAPI backend, Alembic migrations, AXIOM Core, HyperCore, pytest
-│   └── web/                 # Next.js 15 App Router UI, design tokens, Vitest tests
-├── benchmarks/              # Synthetic generators, 21 mutations, Baseline A/B, reports
-├── docs/                    # ARCHITECTURE.md, ALGORITHMS.md, BENCHMARKS.md, SECURITY.md, DEMO.md
-├── infrastructure/docker/   # Non-root hardened api.Dockerfile and web.Dockerfile
-├── packages/                # Shared @axiom/contracts (OpenAPI TS) and @axiom/design-tokens
-├── scripts/                 # axiom.py workflow CLI, dev.ps1, run_demo.py, verify_e2e_playwright.py
-├── compose.yaml             # Reproducible local container stack (+ optional ollama profile)
-└── compose.hosted.yaml      # Fail-closed production/hosted authentication override
-```
-
-See [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ALGORITHMS.md](docs/ALGORITHMS.md), [AI_GATEWAY.md](docs/AI_GATEWAY.md), [COPILOT_ARCHITECTURE.md](docs/COPILOT_ARCHITECTURE.md), [COPILOT_TOOLS.md](docs/COPILOT_TOOLS.md), [COPILOT_CONTEXT_SYSTEM.md](docs/COPILOT_CONTEXT_SYSTEM.md), [COPILOT_SECURITY.md](docs/COPILOT_SECURITY.md), [SECURITY.md](docs/SECURITY.md), [BENCHMARKS.md](docs/BENCHMARKS.md), [DEMO.md](docs/DEMO.md), and [NOTES.md](NOTES.md).
+AXIOM builds on FastAPI, Next.js, SQLite, SQLAlchemy, PyMuPDF, RapidOCR, ONNX Runtime, Pint, Z3 and other documented dependencies. [Third-party attribution](docs/THIRD_PARTY_DEPENDENCIES.md)

@@ -7,9 +7,11 @@ import uuid
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from axiom.compliance.deadline_tracker import match_schedule_label
 from axiom.documents.document_index import DocumentIndex
 from axiom.documents.fragments import FragmentDisposition
 from axiom.documents.models import DocumentRole
+
 
 class AmendmentChangeType(StrEnum):
     ADDITION = "addition"
@@ -54,6 +56,18 @@ _DELETE_RE = re.compile(r"\b(deleted|stand(?:s)?\s+deleted|omitted|cancelled|wit
 _ADD_RE = re.compile(r"\b(newly\s+added|following\s+(?:clause|requirement)\s+is\s+added|shall\s+also\s+include)\b", re.I)
 _CLARIFY_RE = re.compile(r"\b(clarif(?:ied|ication)|it\s+is\s+confirmed\s+that|query\s*:|reply\s*:)\b", re.I)
 _CONDITIONAL_RE = re.compile(r"\b(applicable\s+only\s+if|only\s+where|subject\s+to\s+the\s+condition|provided\s+that)\s+([^.;\n]{5,120})", re.I)
+def _dated_value(text: str, dates: list[str]) -> str:
+    if not dates:
+        return text
+    date = dates[0]
+    match = re.search(
+        re.escape(date) + r"(?:[,\s]+(?:at\s+)?\d{1,2}:\d{2}(?:\s*(?:hrs?|[ap]m))?)?",
+        text,
+        re.I,
+    )
+    return match.group() if match else date
+
+
 _DEADLINE_RE = re.compile(r"\b(bid\s+submission\s+deadline|closing\s+date|due\s+date|last\s+date)\b", re.I)
 _QTY_WORD_RE = re.compile(r"\b(quantity|qty|nos\.?|duty|standby)\b", re.I)
 
@@ -101,7 +115,7 @@ def parse_amendment_instructions(doc_index: DocumentIndex) -> list[AmendmentInst
             if not txt:
                 continue
 
-            # Expand explicit tag ranges inside corrigendum references (e.g. "CWP-201 to 203" -> CWP-201, 202, 203)
+                # Expand a compact equipment tag range referenced by an amendment.
             def _expand_tags(source_txt: str) -> list[str]:
                 found = list(discover_candidates(source_txt).equipment_tags)
                 for rm in re.finditer(r"\b([A-Z]{1,4}-)(\d{2,4})\s*(?:to|thru|-|–)\s*(?:[A-Z]{1,4}-)?(\d{2,4})\b", source_txt):
@@ -173,7 +187,7 @@ def parse_amendment_instructions(doc_index: DocumentIndex) -> list[AmendmentInst
                         for sub_i, (o_sub, r_sub) in enumerate(zip(orig_subs, rev_subs)):
                             sub_ctx = f"{ref_col} {o_sub} {r_sub}"
                             sub_cands = discover_candidates(sub_ctx)
-                            is_dl = bool(_DEADLINE_RE.search(sub_ctx) or (len(sub_cands.dates) >= 2 and "critical dates" in ref_col.lower()))
+                            is_dl = bool(match_schedule_label(sub_ctx) or _DEADLINE_RE.search(sub_ctx) or (len(sub_cands.dates) >= 2 and "critical dates" in ref_col.lower()))
                             if re.search(r"\b(?:operating\s+)?head\s+range\b", sub_ctx, re.I):
                                 sub_hint = "operating_head_range"
                             else:
@@ -184,13 +198,13 @@ def parse_amendment_instructions(doc_index: DocumentIndex) -> list[AmendmentInst
                                 else (AmendmentChangeType.QUANTITY_CHANGE if _QTY_WORD_RE.search(sub_ctx) else AmendmentChangeType.REPLACEMENT)
                             )
                             new_val_clean = (
-                                sub_cands.dates[-1]
-                                if is_dl and sub_cands.dates
+                                _dated_value(r_sub, discover_candidates(r_sub).dates)
+                                if is_dl
                                 else (r_sub.split(":", 1)[1].strip() if ":" in r_sub else r_sub)
                             )
                             old_val_clean = (
-                                sub_cands.dates[0]
-                                if is_dl and sub_cands.dates
+                                _dated_value(o_sub, discover_candidates(o_sub).dates)
+                                if is_dl
                                 else (o_sub.split(":", 1)[1].strip() if ":" in o_sub else o_sub)
                             )
                             instructions.append(

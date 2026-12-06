@@ -187,7 +187,7 @@ class IngestionPipeline:
             "skip_native_ocr": prof_cfg.ocr_skip_native_text_pages,
             "max_pdf_pages": self._settings.max_pdf_pages,
             "max_xlsx_cells": self._settings.max_xlsx_cells_per_sheet,
-            "ocr_engine": getattr(self._ocr_engine, "engine_name", "paddleocr"),
+            "ocr_engine": getattr(self._ocr_engine, "engine_name", "rapidocr-onnxruntime"),
         }
         cache_key = self._cache.compute_cache_key(
             file_sha256=sha256,
@@ -331,7 +331,7 @@ class IngestionPipeline:
                                 reading_order=0,
                                 ocr_quality=OcrQualityIndicators(
                                     ocr_used=False,
-                                    engine_name=getattr(self._ocr_engine, "engine_name", "paddleocr"),
+                                    engine_name=getattr(self._ocr_engine, "engine_name", "rapidocr-onnxruntime"),
                                     is_unreadable_suspect=True,
                                 ),
                                 parser_version=parser_version,
@@ -392,7 +392,7 @@ class IngestionPipeline:
                             reading_order=0,
                             ocr_quality=OcrQualityIndicators(
                                 ocr_used=False,
-                                engine_name=getattr(self._ocr_engine, "engine_name", "paddleocr"),
+                                engine_name=getattr(self._ocr_engine, "engine_name", "rapidocr-onnxruntime"),
                                 is_unreadable_suspect=True,
                             ),
                             parser_version=parser_version,
@@ -425,20 +425,21 @@ class IngestionPipeline:
                 user_hint=doc_snapshot["document_role"],
             )
 
-            self._cache.put(
-                cache_key,
-                page_or_sheet_count=page_or_sheet_count,
-                sheet_names=sheet_names,
-                fragments=fragments,
-                tables=tables,
-                coverage=coverage_records,
-                warnings=warnings,
-                sample_text=sample_text,
-                detected_role=role_enum.value,
-                authority_rank=authority_rank,
-                workspace_id=workspace_id,
-                status="ok",
-            )
+            if not any(warning.code == "ocr_degraded" for warning in warnings):
+                self._cache.put(
+                    cache_key,
+                    page_or_sheet_count=page_or_sheet_count,
+                    sheet_names=sheet_names,
+                    fragments=fragments,
+                    tables=tables,
+                    coverage=coverage_records,
+                    warnings=warnings,
+                    sample_text=sample_text,
+                    detected_role=role_enum.value,
+                    authority_rank=authority_rank,
+                    workspace_id=workspace_id,
+                    status="ok",
+                )
 
             proc_status = (
                 DocumentProcessingStatus.DEGRADED

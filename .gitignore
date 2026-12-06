@@ -43,3 +43,9 @@ benchmarks/reports/generated/
 Thumbs.db
 .vscode/
 .idea/
+
+# Application export source
+!/apps/api/axiom/exports/
+
+# Keep new local submission and export copies out of Git
+/output/

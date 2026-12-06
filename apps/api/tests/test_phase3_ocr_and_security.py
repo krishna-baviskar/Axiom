@@ -19,7 +19,7 @@ from axiom.ingestion.ocr_adapter import (
     AdaptiveOcrRunner,
     OcrEngineRunResult,
     OcrTextDetection,
-    PaddleOcrEngine,
+    RapidOcrEngine,
 )
 from axiom.ingestion.preprocessing import inspect_image_profile, preprocess_region
 from axiom.ingestion.quality_assessor import assess_native_pdf_page
@@ -189,9 +189,18 @@ def test_adaptive_preprocessing_coordinate_inversion_and_escalation() -> None:
     assert len(out.unreadable_regions) >= 1
 
 
-def test_paddle_ocr_engine_handles_offline_or_degraded_gracefully() -> None:
-    engine = PaddleOcrEngine(lang="en")
-    blank = np.full((64, 128, 3), 255, dtype=np.uint8)
-    res = engine.recognize(blank)
-    assert res.engine_name == "paddleocr"
-    assert isinstance(res.detections, list)
+def test_rapidocr_reads_real_decimal_label() -> None:
+    import cv2
+    import pytest
+
+    pytest.importorskip("rapidocr")
+    pytest.importorskip("onnxruntime")
+    image = np.full((160, 600, 3), 255, dtype=np.uint8)
+    cv2.putText(image, "Rated head 42.7 m", (15, 105), 0, 1.7, (0, 0, 0), 3)
+    result = RapidOcrEngine().recognize(image)
+    assert result.degraded_reason is None
+    assert any("42.7" in detection.text for detection in result.detections)
+    for detection in result.detections:
+        x0, y0, x1, y1 = detection.bbox_px
+        assert 0 <= x0 < x1 <= 600
+        assert 0 <= y0 < y1 <= 160

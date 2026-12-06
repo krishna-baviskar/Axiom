@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">AXIOM — Zero-Loss Industrial Tender Intelligence</title>
+  <desc id="desc">A graphite blueprint connects document drawings, a requirement network, and evidence-backed output.</desc>
+  <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" fill="none" stroke="#244254" stroke-width="1"/></pattern></defs>
+  <rect width="1200" height="300" rx="20" fill="#101a26"/>
+  <rect x="600" width="600" height="300" rx="20" fill="url(#grid)" opacity=".55"/>
+  <path d="M55 128 83 80l28 48M67 112h32" fill="none" stroke="#63e6d7" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#e8fcfb" font-family="system-ui, sans-serif">
+    <text x="129" y="125" font-size="72" font-weight="700" letter-spacing="6">AXIOM</text>
+    <text x="55" y="172" font-size="25" fill="#b6d2db">Zero-Loss Industrial Tender Intelligence</text>
+    <text x="55" y="208" font-size="15" fill="#8eb9c7">Evidence-linked requirements · Engineering checks · Revision history</text>
+    <text x="55" y="249" font-size="15" fill="#63e6d7" letter-spacing="3">POWERED BY HYPERCORE</text>
+  </g>
+  <g fill="#101a26" stroke="#63e6d7" stroke-width="2">
+    <path d="M655 67h65l15 15v72h-80zM720 67v15h15M668 100h52m-52 15h44m-44 15h37"/>
+    <path d="M735 112h70l58 42m-58-42v88h58m43-46h84m-84 46h84"/>
+    <circle cx="805" cy="112" r="6"/><circle cx="805" cy="200" r="6"/><circle cx="884" cy="154" r="21"/><circle cx="884" cy="200" r="21"/>
+    <path d="M990 120h150v106H990zM1006 145h118m-118 22h118m-118 22h118m-118 22h92"/>
+  </g>
+</svg>

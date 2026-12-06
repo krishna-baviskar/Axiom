@@ -7,6 +7,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 
+from axiom.compliance.deadline_tracker import match_schedule_label
 from axiom.compliance.models import (
     CommercialCategory,
     CommercialConditionModel,
@@ -629,6 +630,10 @@ def _extract_commercial_sentence(
             matched_cat = cat
             matched_reason = desc
             break
+    schedule = match_schedule_label(sentence)
+    if matched_cat is None and schedule:
+        matched_cat = CommercialCategory.ARBITRARY_CUSTOM
+        matched_reason = schedule[1]
     if matched_cat is None:
         return None
 
@@ -788,6 +793,17 @@ def run_deterministic_extraction(
                     elif key_col_val.strip().lower() in {"pump", "pump details", "hydraulic", "hydraulics"}:
                         in_driver_subsection = False
                     continue
+
+                schedule_activity = col_map.get("activity") or col_map.get("milestone") or key_col_val
+                if schedule_activity and match_schedule_label(schedule_activity):
+                    schedule = _extract_commercial_sentence(
+                        sentence=frag.original_text, frag=frag, tender_id=tender_id,
+                        authority_rank=unit.authority_rank,
+                    )
+                    if schedule:
+                        out.commercial_conditions.append(schedule)
+                        unit_extracted_count += 1
+                        continue
 
                 if key_col_val and val_col_val:
                     req = _extract_from_key_value_or_table_pair(

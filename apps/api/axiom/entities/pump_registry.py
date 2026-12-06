@@ -141,6 +141,13 @@ def build_pump_registry(
                 else:
                     continue
 
+            # Bare drawing labels may identify a tag or datum, but carry no supply obligation.
+            # Their source fragments remain available for evidence and reference resolution.
+            if doc.document_role.value == "drawing" and not (
+                sigs.pump_phrases or sigs.quantities
+            ):
+                continue
+
             # Ignore multi-datasheet overview notes/references without concrete specs ("Refer DS-01..DS-08")
             if len(ds_refs) >= 2 and not sigs.equipment_tags and not sigs.quantities:
                 continue
