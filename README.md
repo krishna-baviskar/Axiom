@@ -1,5 +1,9 @@
 # AXIOM — Zero-Loss Industrial Tender Intelligence
 
+![AXIOM blueprint showing the path from tender documents through requirement processing to evidence-backed outputs](docs/assets/branding/axiom-banner.svg)
+
+*An evidence-driven, self-reconciling, physics-aware industrial tender requirement compiler.*
+
 ## Run AXIOM first
 
 **Windows PowerShell, from the repository root.** If the project is already set up, run the last command. If the services are already running, open the dashboard directly.
@@ -16,9 +20,6 @@ Open the [dashboard](http://127.0.0.1:3000/dashboard). Check the [API readiness 
 
 For Docker, two-terminal startup, setup checks and a first synthetic run, see [Quickstart](QUICKSTART.md).
 
-![AXIOM blueprint showing the path from tender documents through requirement processing to evidence-backed outputs](docs/assets/branding/axiom-banner.svg)
-
-*An evidence-driven, self-reconciling, physics-aware industrial tender requirement compiler.*
 
 ## Overview
 
