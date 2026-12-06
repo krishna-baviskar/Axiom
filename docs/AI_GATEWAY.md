@@ -1,5 +1,7 @@
 # AXIOM Universal AI Gateway (`docs/AI_GATEWAY.md`)
 
+[Start with the provider setup guide](PROVIDER_SETUP.md).
+
 **AXIOM Universal AI Gateway** routes every optional semantic extraction, ambiguity resolution, vision inspection, verification challenge, and pre-bid clarification task through one unified, privacy-first, cost-aware interface (`apps/api/axiom/providers/gateway.py`) built cleanly atop `HyperCore`'s `ModelRouter` and `HyperCoreCacheStore`.
 
 Deterministic parsing, Pint/Decimal normalization, Z3 constraint proofs, Kleene compliance trees, and double-entry Zero-Loss reconciliation **never** delegate numerical proofs or mandatory obligations to an LLM and remain 100% functional with zero external providers (`AXIOM_AI_MODE=local_only`).
