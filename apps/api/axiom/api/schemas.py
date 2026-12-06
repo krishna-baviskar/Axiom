@@ -1367,6 +1367,7 @@ from axiom.copilot.models import (  # noqa: E402
     CopilotScopeMode,
     CopilotToolExecutionSummary,
     CopilotToolSpec,
+    CopilotTurnDiagnostics,
     CopilotUIAction,
     PageContext,
     ResponseBlock,
@@ -1490,6 +1491,20 @@ class CopilotUsageResponse(BaseModel):
     output_tokens: int = 0
     total_tokens: int = 0
     estimated_cost_usd: float = 0.0
+
+
+class CopilotDiagnosticsResponse(BaseModel):
+    workspace_id: str
+    conversation_id: str
+    message_id: str
+    diagnostics: CopilotTurnDiagnostics
+
+
+class CopilotConversationDiagnosticsResponse(BaseModel):
+    workspace_id: str
+    conversation_id: str
+    focus_state: dict[str, Any] = Field(default_factory=dict)
+    items: list[CopilotTurnDiagnostics] = Field(default_factory=list)
 
 
 CopilotContextResponse = SemanticContextEnvelope

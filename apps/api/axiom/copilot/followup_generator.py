@@ -14,17 +14,33 @@ from axiom.persistence.models import (
 )
 
 
-def generate_contextual_suggestions(db: Session, *, context: SemanticContextEnvelope) -> list[str]:
+def generate_contextual_suggestions(
+    db: Session,
+    *,
+    context: SemanticContextEnvelope,
+    exclude_question: str = "",
+) -> list[str]:
     """Produce live page- and data-grounded suggested prompts strictly matching real DB rows."""
     pctx = context.page_context
     tid = context.tender_id
+    ex_norm = " ".join((exclude_question or "").lower().split()).rstrip("?.!")
+
+    def _filter(items: list[str]) -> list[str]:
+        return [
+            s
+            for s in items
+            if " ".join(s.lower().split()).rstrip("?.!") != ex_norm
+        ]
 
     if not tid:
-        return [
-            "Which authorized tender packs are in this workspace?",
-            "How are dashboard KPI metrics calculated?",
-            "Show active AI Gateway privacy and provider settings.",
-        ]
+        return _filter(
+            [
+                "Which authorized tender packs are in this workspace?",
+                "How many requested new pumps are needed across workspace tenders?",
+                "How are dashboard KPI metrics calculated?",
+                "Show active AI Gateway privacy and provider settings.",
+            ]
+        )[:2]
 
     has_revs = bool(
         db.scalar(
@@ -104,8 +120,8 @@ def generate_contextual_suggestions(db: Session, *, context: SemanticContextEnve
             "What artifacts were reused from the HyperCore cache?",
         ]
 
-    return [
+    return _filter([
         "How many requested new pumps are needed and where is that stated?",
         "Summarize critical engineering and commercial risks in this tender.",
         "Show the latest effective amendments and missing requirements.",
-    ]
+    ])[:2]

@@ -317,6 +317,23 @@ export interface paths {
         patch: operations["updateCopilotConversation"];
         trace?: never;
     };
+    "/api/v1/copilot/conversations/{conversation_id}/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Copilot Conversation Diagnostics */
+        get: operations["getCopilotConversationDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/copilot/conversations/{conversation_id}/messages": {
         parameters: {
             query?: never;
@@ -345,6 +362,23 @@ export interface paths {
         put?: never;
         /** Cancel Copilot Message */
         post: operations["cancelCopilotMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copilot/messages/{message_id}/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Copilot Message Diagnostics */
+        get: operations["getCopilotMessageDiagnostics"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2487,6 +2521,19 @@ export interface components {
             /** Messages */
             messages?: components["schemas"]["CopilotMessageResponse"][];
         };
+        /** CopilotConversationDiagnosticsResponse */
+        CopilotConversationDiagnosticsResponse: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Focus State */
+            focus_state?: {
+                [key: string]: unknown;
+            };
+            /** Items */
+            items?: components["schemas"]["CopilotTurnDiagnostics"][];
+            /** Workspace Id */
+            workspace_id: string;
+        };
         /** CopilotConversationListResponse */
         CopilotConversationListResponse: {
             /** Items */
@@ -2532,6 +2579,16 @@ export interface components {
             title?: string | null;
             /** Workspace Id */
             workspace_id?: string | null;
+        };
+        /** CopilotDiagnosticsResponse */
+        CopilotDiagnosticsResponse: {
+            /** Conversation Id */
+            conversation_id: string;
+            diagnostics: components["schemas"]["CopilotTurnDiagnostics"];
+            /** Message Id */
+            message_id: string;
+            /** Workspace Id */
+            workspace_id: string;
         };
         /** CopilotMessageCreateRequest */
         CopilotMessageCreateRequest: {
@@ -2642,8 +2699,6 @@ export interface components {
              * @default false
              */
             cache_hit: boolean;
-            /** Error */
-            error?: string | null;
             /** Family */
             family: string;
             /**
@@ -2714,6 +2769,64 @@ export interface components {
              * @default 15
              */
             timeout_seconds: number;
+        };
+        /**
+         * CopilotTurnDiagnostics
+         * @description Authorized developer trace of how a Copilot answer was planned, retrieved, and verified.
+         */
+        CopilotTurnDiagnostics: {
+            /** Answer Plan */
+            answer_plan?: {
+                [key: string]: unknown;
+            };
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Detected Intent */
+            detected_intent?: {
+                [key: string]: unknown;
+            };
+            /** Focus State After */
+            focus_state_after?: {
+                [key: string]: unknown;
+            };
+            /** Message Id */
+            message_id?: string | null;
+            /** Model Route */
+            model_route?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Retrieval Hits Count
+             * @default 0
+             */
+            retrieval_hits_count: number;
+            /** Retrieval Hits Preview */
+            retrieval_hits_preview?: {
+                [key: string]: unknown;
+            }[];
+            /** Retrieval Queries */
+            retrieval_queries?: string[];
+            /** Subqueries */
+            subqueries?: {
+                [key: string]: unknown;
+            }[];
+            /** Sufficiency Checks */
+            sufficiency_checks?: {
+                [key: string]: unknown;
+            }[];
+            /** Tools Executed */
+            tools_executed?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Total Latency Ms
+             * @default 0
+             */
+            total_latency_ms: number;
+            /** Verification Outcome */
+            verification_outcome?: {
+                [key: string]: unknown;
+            };
         };
         /** CopilotUIAction */
         CopilotUIAction: {
@@ -8522,6 +8635,120 @@ export interface operations {
             };
         };
     };
+    getCopilotConversationDiagnostics: {
+        parameters: {
+            query?: {
+                workspace_id?: string | null;
+            };
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotConversationDiagnosticsResponse"];
+                };
+            };
+            /** @description Security or request validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication required or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Workspace authorization or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Resource conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request payload exceeds configured limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Domain validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit or concurrency limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     postCopilotMessage: {
         parameters: {
             query?: never;
@@ -8658,6 +8885,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopilotCancelResponse"];
+                };
+            };
+            /** @description Security or request validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication required or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Workspace authorization or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Resource conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request payload exceeds configured limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Domain validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit or concurrency limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCopilotMessageDiagnostics: {
+        parameters: {
+            query?: {
+                workspace_id?: string | null;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotDiagnosticsResponse"];
                 };
             };
             /** @description Security or request validation error */

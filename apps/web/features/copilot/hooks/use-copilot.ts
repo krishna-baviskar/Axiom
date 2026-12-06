@@ -56,13 +56,6 @@ export function useCopilot() {
     staleTime: 10_000,
   });
 
-  const suggestionsQuery = useQuery({
-    queryKey: copilotKeys.suggestions(ctxSig, store.scopeMode),
-    queryFn: () =>
-      copilotApi.getSuggestions({ page_context: apiCtx, scope_mode: store.scopeMode }),
-    staleTime: 15_000,
-  });
-
   const capabilitiesQuery = useQuery({
     queryKey: copilotKeys.capabilities(apiCtx.workspace_id),
     queryFn: () => copilotApi.getCapabilities(apiCtx.workspace_id),
@@ -124,7 +117,8 @@ export function useCopilot() {
         scope_mode: activeScope,
         preferred_provider: store.preferredProvider,
         preferred_model: store.preferredModel,
-        external_data_authorized: store.externalDataAuthorized,
+        external_data_authorized:
+          store.externalDataAuthorized || Boolean(contextQuery.data?.cloud_processing_allowed),
       });
       return { convId, turn };
     },
@@ -170,7 +164,7 @@ export function useCopilot() {
     messages: conversationDetailQuery.data?.messages ?? [],
     messagesLoading: conversationDetailQuery.isLoading,
     semanticContext: contextQuery.data,
-    suggestions: suggestionsQuery.data?.suggestions ?? [],
+    suggestions: [] as string[],
     capabilities: capabilitiesQuery.data,
     isSending: sendMessageMutation.isPending || Boolean(stream.streamingMessageId),
     liveText: stream.liveText,

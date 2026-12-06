@@ -680,6 +680,7 @@ class CopilotConversation(Base):
     revision_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     summary_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     context_snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    focus_state_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
@@ -718,6 +719,7 @@ class CopilotMessage(Base):
     unresolved_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     followups_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     context_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    diagnostics_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     provider_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     model_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
     input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)

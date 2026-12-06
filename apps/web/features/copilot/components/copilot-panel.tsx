@@ -9,7 +9,6 @@ import { CopilotEmptyState } from "@/features/copilot/components/copilot-empty-s
 import { CopilotHeader } from "@/features/copilot/components/copilot-header";
 import { CopilotHistory } from "@/features/copilot/components/copilot-history";
 import { CopilotMessageList } from "@/features/copilot/components/copilot-message-list";
-import { CopilotSuggestions } from "@/features/copilot/components/copilot-suggestions";
 import { useCopilot } from "@/features/copilot/hooks/use-copilot";
 import { useCopilotActions } from "@/features/copilot/hooks/use-copilot-actions";
 import { formatPageLabel } from "@/features/copilot/lib/context-registry";
@@ -23,7 +22,6 @@ export function CopilotPanel() {
     conversations,
     messages,
     semanticContext,
-    suggestions,
     isSending,
     liveText,
     liveOperations,
@@ -92,7 +90,7 @@ export function CopilotPanel() {
         exit={reduced ? undefined : { opacity: 0, x: 24 }}
         transition={{ duration: reduced ? 0 : 0.18 }}
         style={{ width: panelWidth }}
-        className="fixed inset-y-0 right-0 z-40 flex max-w-full flex-col border-l border-[var(--axiom-border-strong)] bg-[var(--axiom-bg-surface)] shadow-xl lg:static lg:z-auto lg:h-screen lg:sticky lg:top-0 lg:shrink-0 lg:shadow-none"
+        className="fixed inset-y-0 right-0 z-40 flex h-dvh max-h-dvh max-w-full flex-col overflow-hidden border-l border-[var(--axiom-border-strong)] bg-[var(--axiom-bg-surface)] shadow-xl lg:static lg:z-auto lg:h-full lg:max-h-full lg:min-h-0 lg:shrink-0 lg:shadow-none"
       >
         {/* Drag Resize Handle (Desktop) */}
         <div
@@ -137,30 +135,18 @@ export function CopilotPanel() {
           <CopilotEmptyState
             pageLabel={formatPageLabel(ctxState.pageType)}
             tenderTitle={semanticContext?.tender_title}
-            suggestions={suggestions}
-            onSelectSuggestion={(q) => void sendMessage(q)}
           />
         ) : (
-          <>
-            <CopilotMessageList
-              messages={messages}
-              isSending={isSending}
-              liveText={liveText}
-              liveOperations={liveOperations}
-              panelVisible={!isCollapsed}
-              onTriggerAction={triggerAction}
-              onRegenerate={handleRegenerate}
-              onSelectFollowup={(q) => void sendMessage(q)}
-            />
-            {messages.length > 0 && suggestions.length > 0 && !isSending ? (
-              <div className="border-t border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-canvas)] px-3 py-2">
-                <CopilotSuggestions
-                  suggestions={suggestions.slice(0, 2)}
-                  onSelect={(q) => void sendMessage(q)}
-                />
-              </div>
-            ) : null}
-          </>
+          <CopilotMessageList
+            messages={messages}
+            isSending={isSending}
+            liveText={liveText}
+            liveOperations={liveOperations}
+            panelVisible={!isCollapsed}
+            onTriggerAction={triggerAction}
+            onRegenerate={handleRegenerate}
+            onSelectFollowup={(q) => void sendMessage(q)}
+          />
         )}
 
         <CopilotComposer

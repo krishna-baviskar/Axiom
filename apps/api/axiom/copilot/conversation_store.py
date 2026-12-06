@@ -83,6 +83,7 @@ class CopilotConversationStore:
         revision_id: int | None = None,
         summary_text: str | None = None,
         context_snapshot: dict[str, Any] | None = None,
+        focus_state: dict[str, Any] | None = None,
     ) -> CopilotConversation:
         row = self.get_conversation(conversation_id, workspace_id=workspace_id)
         if title is not None and title.strip():
@@ -97,6 +98,8 @@ class CopilotConversationStore:
             row.summary_text = summary_text
         if context_snapshot is not None:
             row.context_snapshot_json = dict(context_snapshot)
+        if focus_state is not None:
+            row.focus_state_json = dict(focus_state)
         row.updated_at = _utcnow()
         self._db.commit()
         self._db.refresh(row)
@@ -191,6 +194,7 @@ class CopilotConversationStore:
         input_tokens: int | None,
         output_tokens: int | None,
         estimated_cost_usd: float | None,
+        diagnostics: dict[str, Any] | None = None,
     ) -> CopilotMessage:
         msg = self.get_message(message_id, workspace_id=workspace_id)
         msg.content = content
@@ -211,6 +215,8 @@ class CopilotConversationStore:
         msg.input_tokens = input_tokens
         msg.output_tokens = output_tokens
         msg.estimated_cost_usd = estimated_cost_usd
+        if diagnostics is not None:
+            msg.diagnostics_json = dict(diagnostics)
         msg.completed_at = _utcnow()
         self._db.commit()
         self._db.refresh(msg)

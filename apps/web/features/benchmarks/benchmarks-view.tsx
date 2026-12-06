@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import { useBenchmarksQuery, useRunBenchmarksMutation } from "@/hooks/use-axiom";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 
@@ -17,6 +18,10 @@ export function BenchmarksView() {
   const { activeWorkspaceId } = useWorkspaceStore();
   const benchmarks = useBenchmarksQuery(activeWorkspaceId ?? undefined);
   const runBenchmarks = useRunBenchmarksMutation();
+  usePageContext({
+    pageType: "benchmarks",
+    interactionState: { benchmarkRunsCount: benchmarks.data?.items?.length ?? 0 },
+  });
 
   const handleRunAllProfiles = async () => {
     try {

@@ -51,15 +51,18 @@ export function CopilotTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--axiom-border-subtle)]">
-            {visibleRows.map((row, rIdx) => (
-              <tr key={rIdx}>
-                {row.map((cell, cIdx) => (
-                  <td key={cIdx} className="px-2 py-1.5 tabular-nums-engineering text-[var(--axiom-text-primary)]">
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {visibleRows.map((row, rIdx) => {
+              const cells = Array.isArray(row) ? row : columns.map((col) => String((row as Record<string, unknown>)[col] ?? ""));
+              return (
+                <tr key={rIdx}>
+                  {cells.map((cell, cIdx) => (
+                    <td key={cIdx} className="px-2 py-1.5 tabular-nums-engineering text-[var(--axiom-text-primary)]">
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

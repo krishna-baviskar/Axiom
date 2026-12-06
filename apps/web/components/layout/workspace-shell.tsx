@@ -222,12 +222,12 @@ function AuthenticatedWorkspaceShell({
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--axiom-bg-canvas)] text-[var(--axiom-text-primary)]">
+    <div className="flex min-h-screen bg-[var(--axiom-bg-canvas)] text-[var(--axiom-text-primary)] lg:h-dvh lg:overflow-hidden">
       {/* Desktop Sidebar */}
       <aside
         aria-label="Workspace sidebar"
         className={cn(
-          "hidden shrink-0 flex-col border-r border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)] transition-all duration-200 lg:flex",
+          "hidden shrink-0 flex-col border-r border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)] transition-all duration-200 lg:flex lg:h-full lg:overflow-y-auto",
           sidebarCollapsed ? "w-16" : "w-64"
         )}
       >
@@ -409,8 +409,8 @@ function AuthenticatedWorkspaceShell({
       ) : null}
 
       {/* Main Content Frame */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)]/95 backdrop-blur">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:h-full">
+        <header className="sticky top-0 z-30 shrink-0 border-b border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)]/95 backdrop-blur">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
             <div className="flex items-center gap-2 min-w-0">
               <button

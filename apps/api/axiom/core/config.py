@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     allow_self_registration: bool = True
 
-    rate_limit_requests_per_minute: int = Field(default=240, ge=10, le=100_000)
+    rate_limit_requests_per_minute: int = Field(default=600, ge=10, le=100_000)
     auth_rate_limit_per_minute: int = Field(default=20, ge=3, le=10_000)
     max_concurrent_jobs: int = Field(default=4, ge=1, le=64)
     max_request_body_mb: int = Field(default=120, ge=1, le=2048)

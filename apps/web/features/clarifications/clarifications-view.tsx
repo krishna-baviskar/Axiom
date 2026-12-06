@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert } from "@/components/ui/feedback";
 import { Select, Textarea } from "@/components/ui/form-primitives";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import {
   useClarificationsQuery,
   usePumpsQuery,
@@ -27,6 +28,10 @@ export function ClarificationsView({ tenderId }: { tenderId: string }) {
   const [pumpFilter, setPumpFilter] = React.useState("all");
   const [selectedIds, setSelectedIds] = React.useState<Record<string, boolean>>({});
   const [notesDraft, setNotesDraft] = React.useState<Record<string, string>>({});
+  usePageContext({
+    pageType: "clarifications",
+    activeFilters: { statusFilter, categoryFilter, pumpFilter },
+  });
 
   if (clarifications.isLoading) return <PanelLoadingSkeleton rows={5} />;
 

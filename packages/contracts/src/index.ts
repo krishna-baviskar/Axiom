@@ -158,3 +158,6 @@ export type CopilotSuggestionsRequest = Schema["CopilotSuggestionsRequest"];
 export type CopilotSuggestionsResponse = Schema["CopilotSuggestionsResponse"];
 export type CopilotCapabilitiesResponse = Schema["CopilotCapabilitiesResponse"];
 export type CopilotUsageResponse = Schema["CopilotUsageResponse"];
+export type CopilotTurnDiagnostics = Schema["CopilotTurnDiagnostics"];
+export type CopilotDiagnosticsResponse = Schema["CopilotDiagnosticsResponse"];
+export type CopilotConversationDiagnosticsResponse = Schema["CopilotConversationDiagnosticsResponse"];

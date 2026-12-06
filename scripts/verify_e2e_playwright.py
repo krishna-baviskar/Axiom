@@ -144,14 +144,17 @@ def run_e2e() -> None:
                 page = context.new_page()
                 page_errors: list[str] = []
                 server_errors: list[str] = []
+                client_http_errors: list[str] = []
                 req_failures: list[str] = []
                 page.on("pageerror", lambda err: page_errors.append(str(err)))
                 page.on("requestfailed", lambda req: req_failures.append(f"{req.url}: {req.failure}"))
                 page.on(
                     "response",
-                    lambda res: server_errors.append(f"{res.status} {res.url}")
-                    if res.status >= 500
-                    else None,
+                    lambda res: (
+                        server_errors.append(f"{res.status} {res.url}")
+                        if res.status >= 500
+                        else (client_http_errors.append(f"{res.status} {res.url}") if res.status >= 400 and "/api/v1/" in res.url else None)
+                    ),
                 )
 
                 try:
@@ -290,12 +293,30 @@ def run_e2e() -> None:
                     page.goto(f"http://127.0.0.1:3000/tenders/{tender_id}/pumps", wait_until="domcontentloaded")
                     page.get_by_test_id("copilot-panel").wait_for(timeout=15000)
                     page.get_by_test_id("copilot-context-bar").get_by_text("Pump Explorer").wait_for(timeout=15000)
+                    assert page.get_by_text("Suggested Context Questions", exact=False).count() == 0
                     page.get_by_label("Ask AXIOM Copilot").fill("How many pumps are required?")
                     page.get_by_label("Send message to Copilot").click()
-                    page.get_by_text("Reconciled Pump Supply Quantities").wait_for(timeout=20000)
+                    page.get_by_text("Requested Supply Quantity (Lifecycle-Separated)").wait_for(timeout=20000)
+                    assert page.get_by_text("Suggested Context Questions", exact=False).count() == 0
+                    fit = page.evaluate("""() => {
+                        const panel = document.querySelector('[data-testid="copilot-panel"]').getBoundingClientRect();
+                        const input = document.querySelector('textarea[aria-label="Ask AXIOM Copilot"]').getBoundingClientRect();
+                        const send = document.querySelector('button[aria-label="Send message to Copilot"]').getBoundingClientRect();
+                        return {
+                            innerHeight: window.innerHeight,
+                            docScrollHeight: document.documentElement.scrollHeight,
+                            panelBottom: panel.bottom,
+                            inputBottom: input.bottom,
+                            sendBottom: send.bottom,
+                        };
+                    }""")
+                    assert fit["panelBottom"] <= fit["innerHeight"] + 1, f"Copilot panel overflowed viewport: {fit}"
+                    assert fit["inputBottom"] <= fit["innerHeight"] + 1, f"Copilot input clipped below viewport: {fit}"
+                    assert fit["sendBottom"] <= fit["innerHeight"] + 1, f"Copilot send button clipped below viewport: {fit}"
+                    assert fit["docScrollHeight"] <= fit["innerHeight"] + 1, f"Outer scrollbar leaked: {fit}"
                     page.get_by_role("link", name="Zero-Loss", exact=True).click()
                     page.get_by_test_id("copilot-context-bar").get_by_text("Zero-Loss Auditor").wait_for(timeout=15000)
-                    page.get_by_text("Reconciled Pump Supply Quantities").wait_for(timeout=15000)
+                    page.get_by_text("Requested Supply Quantity (Lifecycle-Separated)").wait_for(timeout=15000)
 
                     # 12. Real Export Downloads (.xlsx & .pdf)
                     print("STEP 12: export downloads", flush=True)
@@ -348,6 +369,18 @@ def run_e2e() -> None:
                     print("DEBUG_URL:", page.url, flush=True)
                     print("DEBUG_PAGE_ERRORS:", page_errors, flush=True)
                     print("DEBUG_SERVER_ERRORS:", server_errors, flush=True)
+                    print("DEBUG_CLIENT_HTTP_ERRORS:", client_http_errors[-10:], flush=True)
+                    print("DEBUG_REQ_FAILURES:", req_failures[-10:], flush=True)
+                    print("DEBUG_API_POLL:", api_proc.poll(), "WEB_POLL:", web_proc.poll(), flush=True)
+                    try:
+                        api_f.flush()
+                        print("DEBUG_API_LOG_TAIL:\n" + Path(api_log).read_text(encoding="utf-8")[-2500:], flush=True)
+                    except Exception:
+                        pass
+                    try:
+                        print("DEBUG_MAIN_TEXT:", repr(page.locator("main").inner_text()[:800]), flush=True)
+                    except Exception:
+                        pass
                     raise
                 finally:
                     browser.close()

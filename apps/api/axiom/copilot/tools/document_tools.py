@@ -25,6 +25,7 @@ def _tool_search_document_content(runtime: CopilotToolRuntime, args: dict[str, A
         query=q,
         document_ids=[str(d) for d in doc_ids if str(d).strip()] or None,
         limit=min(max(int(args.get("limit") or 8), 1), 20),
+        include_superseded=bool(args.get("include_superseded", False)),
     )
     return CopilotToolResult(
         tool_name="search_document_content",
@@ -202,7 +203,7 @@ def _tool_resolve_document_reference(runtime: CopilotToolRuntime, args: dict[str
 
 def _tool_search_original_clause(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
     q = str(args.get("query") or "").strip()
-    return _tool_search_document_content(runtime, {"query": q, "limit": 10})
+    return _tool_search_document_content(runtime, {"query": q, "limit": 10, "include_superseded": True})
 
 
 def _tool_list_unreadable_regions(runtime: CopilotToolRuntime, _args: dict[str, Any]) -> CopilotToolResult:

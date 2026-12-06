@@ -106,7 +106,7 @@ export function RoutingEditorView() {
     pushToast({
       variant: "healthy",
       title: "Model Routing Saved",
-      description: "All 11 AXIOM intelligence task assignments saved to workspace policy.",
+      description: `All ${task_catalog.length} AXIOM intelligence task assignments saved to workspace policy.`,
     });
   };
 

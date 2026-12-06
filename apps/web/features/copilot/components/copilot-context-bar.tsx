@@ -28,7 +28,7 @@ export function CopilotContextBar({
   return (
     <div
       data-testid="copilot-context-bar"
-      className="flex flex-wrap items-center gap-1.5 border-b border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-canvas)] px-3 py-2 text-[10px]"
+      className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-canvas)] px-3 py-1.5 text-[10px]"
     >
       <Badge variant="info" className="text-[10px]">
         Page: {formatPageLabel(pageType)}

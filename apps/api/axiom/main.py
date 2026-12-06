@@ -46,15 +46,6 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.state.rate_limiter = SlidingWindowRateLimiter()
     app.state.auth_rate_limiter = SlidingWindowRateLimiter()
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.allowed_origins,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Request-ID"],
-        expose_headers=["X-Request-ID", "Content-Disposition", "Retry-After"],
-    )
-
     @app.middleware("http")
     async def request_context_and_security_headers(request: Request, call_next):
         incoming_id = request.headers.get("X-Request-ID", "").strip()
@@ -144,6 +135,16 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             details={},
         )
         return JSONResponse(status_code=500, content=payload.model_dump(mode="json"))
+
+    # Register CORSMiddleware outermost so error/rate-limit early returns also include CORS headers.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Content-Disposition", "Retry-After"],
+    )
 
     app.include_router(api_router)
     return app

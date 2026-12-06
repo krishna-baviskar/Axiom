@@ -20,6 +20,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/form-primitives";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import { useGraphSummaryQuery } from "@/hooks/use-axiom";
 import { axiomApi } from "@/lib/api-client";
 
@@ -76,6 +77,19 @@ export function KnowledgeGraphView({ tenderId }: { tenderId: string }) {
   const [selectedNode, setSelectedNode] = React.useState<AxiomGraphNodeData | null>(null);
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
   const [expanding, setExpanding] = React.useState(false);
+
+  usePageContext({
+    pageType: "graph",
+    selectedPumpId: selectedNode?.category === "pump" ? selectedNodeId : null,
+    selectedRequirementId: selectedNode?.category === "technical_requirement" ? selectedNodeId : null,
+    selectedDocumentId:
+      selectedNode?.category === "document" || selectedNode?.category === "amendment"
+        ? selectedNodeId
+        : null,
+    selectedFindingId: selectedNode?.category === "finding" ? selectedNodeId : null,
+    activeFilters: { nodeTypeFilter, search },
+    interactionState: { selectedNodeId, selectedNodeLabel: selectedNode?.label ?? null },
+  });
 
   // Initialize bounded lazy root layout from backend summary (<= 24 initial nodes)
   React.useEffect(() => {

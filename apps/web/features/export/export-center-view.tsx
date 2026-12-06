@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import {
   queryKeys,
   useComplianceReportQuery,
@@ -37,6 +38,10 @@ export function ExportCenterView({ tenderId }: { tenderId: string }) {
   const exportArtifacts = useExportArtifactsQuery(tenderId);
   const deleteExportMutation = useDeleteExportArtifactMutation(tenderId);
   const [downloadingSchema, setDownloadingSchema] = React.useState(false);
+  usePageContext({
+    pageType: "export",
+    interactionState: { tenderId, artifactsCount: exportArtifacts.data?.items?.length ?? 0 },
+  });
 
   const handleDownloadSchema = async () => {
     setDownloadingSchema(true);

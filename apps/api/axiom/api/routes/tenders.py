@@ -298,14 +298,15 @@ def create_tender(
                 workspace_id = allowed[0]
             else:
                 slug = f"user-{(principal.user_id or 'local')[:8]}"
-                ws_obj = ws_repo.create(
+                ws_obj = ws_repo.get_or_create(
                     slug=slug,
                     name=f"{principal.display_name} Workspace",
                     description="Auto-initialized authenticated user workspace",
                 )
-                if principal.user_id:
+                if principal.user_id and not ws_obj.owner_user_id:
                     ws_obj.owner_user_id = principal.user_id
                     db.commit()
+                if principal.user_id:
                     ensure_workspace_membership(db, workspace_id=ws_obj.id, user_id=principal.user_id, role="owner")
                 workspace_id = ws_obj.id
         else:
@@ -313,7 +314,7 @@ def create_tender(
             if existing:
                 workspace_id = existing[0].id
             else:
-                workspace_id = ws_repo.create(
+                workspace_id = ws_repo.get_or_create(
                     slug="default-engineering",
                     name="Default Engineering Workspace",
                     description="Auto-initialized local sales engineering workspace",

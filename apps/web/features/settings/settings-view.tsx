@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert } from "@/components/ui/feedback";
 import { Input, Label, Select } from "@/components/ui/form-primitives";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import {
   useAuditEventsQuery,
   useDeleteCredentialMutation,
@@ -33,6 +34,10 @@ export function SettingsView() {
   const auditQuery = useAuditEventsQuery();
 
   const [aiProvider, setAiProvider] = React.useState<RuntimeSettingsResponse["ai_provider"]>("rules_only");
+  usePageContext({
+    pageType: "settings",
+    activeFilters: { aiProvider },
+  });
   const [aiModel, setAiModel] = React.useState("");
   const [ollamaEndpoint, setOllamaEndpoint] = React.useState("");
   const [openaiBaseUrl, setOpenaiBaseUrl] = React.useState("");

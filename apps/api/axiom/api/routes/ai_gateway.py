@@ -92,7 +92,7 @@ def _resolve_authorized_workspace(
     if existing:
         ws = existing[0]
     else:
-        ws = repo.get_by_slug("default") or repo.create(
+        ws = repo.get_or_create(
             slug="default",
             name="Default Engineering Workspace",
             description="Local AXIOM engineering workspace",

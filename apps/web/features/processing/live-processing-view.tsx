@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/form-primitives";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import {
   useCancelJobMutation,
   useJobEventsQuery,
@@ -83,6 +84,12 @@ export function LiveProcessingView({ tenderId }: { tenderId: string }) {
 
   const activeJob =
     liveJobOverride && liveJobOverride.id === selectedJobId ? liveJobOverride : jobQuery.data;
+
+  usePageContext({
+    pageType: "processing",
+    currentJobId: selectedJobId,
+    interactionState: { selectedProfile, jobStatus: activeJob?.status ?? null },
+  });
 
   // Real SSE EventSource listener for the active job
   React.useEffect(() => {

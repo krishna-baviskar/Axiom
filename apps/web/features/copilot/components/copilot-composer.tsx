@@ -49,7 +49,7 @@ export function CopilotComposer({
   };
 
   return (
-    <div className="space-y-2 border-t border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)] p-3">
+    <div className="shrink-0 space-y-2 border-t border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)] p-2.5">
       {docsOpen && tenderId ? (
         <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border border-[var(--axiom-border-strong)] bg-[var(--axiom-bg-canvas)] p-2 text-[11px]">
           <div className="flex items-center justify-between font-semibold">
@@ -123,7 +123,7 @@ export function CopilotComposer({
               handleSubmit();
             }
           }}
-          className="min-h-[58px] max-h-32 resize-none pr-10 text-xs"
+          className="min-h-[44px] max-h-28 resize-none pr-10 text-xs"
         />
         {isSending ? (
           <Button

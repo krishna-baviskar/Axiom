@@ -6,10 +6,50 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopilotActionCard } from "@/features/copilot/components/copilot-action-card";
 import { CopilotChart } from "@/features/copilot/components/copilot-chart";
+import { CopilotDiagnosticsDrawer } from "@/features/copilot/components/copilot-diagnostics";
 import { CopilotSourceCitations } from "@/features/copilot/components/copilot-source-citations";
 import { CopilotTable } from "@/features/copilot/components/copilot-table";
 import { CopilotToolStatus } from "@/features/copilot/components/copilot-tool-status";
-import { parseSafeMarkdownLines } from "@/features/copilot/lib/message-renderer";
+import {
+  parseSafeInlineTokens,
+  parseSafeMarkdownLines,
+  type SafeInlineToken,
+} from "@/features/copilot/lib/message-renderer";
+
+function renderInlineTokens(tokens: SafeInlineToken[], keyPrefix: string): React.ReactNode[] {
+  return tokens.map((tok, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    if (tok.kind === "code") {
+      return (
+        <code
+          key={key}
+          className="rounded bg-[var(--axiom-bg-canvas)] px-1 py-0.5 font-mono text-[11px] text-[var(--axiom-accent-secondary)]"
+        >
+          {tok.text}
+        </code>
+      );
+    }
+    if (tok.kind === "bold") {
+      return (
+        <strong key={key} className="font-semibold text-[var(--axiom-text-primary)]">
+          {renderInlineTokens(tok.children, key)}
+        </strong>
+      );
+    }
+    if (tok.kind === "italic") {
+      return (
+        <em key={key} className="italic">
+          {renderInlineTokens(tok.children, key)}
+        </em>
+      );
+    }
+    return <React.Fragment key={key}>{tok.text}</React.Fragment>;
+  });
+}
+
+function SafeInlineText({ text, idPrefix }: { text: string; idPrefix: string }) {
+  return <>{renderInlineTokens(parseSafeInlineTokens(text), idPrefix)}</>;
+}
 import type {
   CopilotMessageResponse,
   CopilotResponseBlock,
@@ -21,33 +61,63 @@ function ResponseBlockRenderer({ block }: { block: CopilotResponseBlock }) {
   if (block.block_type === "kpi_grid") {
     const items = (payload.items as Array<{ label: string; value: string; method?: string }>) || [];
     return (
-      <div className="grid grid-cols-2 gap-1.5">
-        {items.map((it, idx) => (
-          <div
-            key={`${it.label}-${idx}`}
-            className="rounded-md border border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-canvas)] p-2"
-            title={it.method || undefined}
-          >
-            <div className="text-[10px] text-[var(--axiom-text-muted)]">{it.label}</div>
-            <div className="tabular-nums-engineering text-xs font-bold text-[var(--axiom-text-primary)]">
-              {it.value}
+      <div className="space-y-1.5">
+        {block.title ? (
+          <div className="text-[11px] font-semibold text-[var(--axiom-text-primary)]">{block.title}</div>
+        ) : null}
+        <div className="grid grid-cols-2 gap-1.5">
+          {items.map((it, idx) => (
+            <div
+              key={`${it.label}-${idx}`}
+              className="rounded-md border border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-canvas)] p-2"
+              title={it.method || undefined}
+            >
+              <div className="text-[10px] text-[var(--axiom-text-muted)]">{it.label}</div>
+              <div className="tabular-nums-engineering text-xs font-bold text-[var(--axiom-text-primary)]">
+                {it.value}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     );
   }
   if (block.block_type === "table") {
-    const columns = (payload.columns as string[]) || [];
-    const rows = (payload.rows as string[][]) || [];
-    return <CopilotTable title={block.title} columns={columns} rows={rows} />;
+    const rawRows = (payload.rows as Array<unknown>) || [];
+    let columns = Array.isArray(payload.columns) ? (payload.columns as unknown[]).map((c) => String(c)) : [];
+    const normalizedRows: string[][] = [];
+    for (const r of rawRows) {
+      if (Array.isArray(r)) {
+        normalizedRows.push(r.map((cell) => (cell === null || cell === undefined ? "" : String(cell))));
+      } else if (r && typeof r === "object") {
+        const obj = r as Record<string, unknown>;
+        if (columns.length === 0) {
+          columns = Object.keys(obj);
+        }
+        normalizedRows.push(
+          columns.map((col) => {
+            const val = obj[col];
+            if (val === null || val === undefined) return "";
+            if (typeof val === "object") return JSON.stringify(val);
+            return String(val);
+          })
+        );
+      }
+    }
+    if (columns.length === 0 && normalizedRows[0]) {
+      columns = normalizedRows[0].map((_, idx) => `Column ${idx + 1}`);
+    }
+    return <CopilotTable title={block.title} columns={columns} rows={normalizedRows} />;
   }
   if (block.block_type === "chart") {
     const series = (payload.series as Array<{ label: string; value: number; unit?: string }>) || [];
     return <CopilotChart title={block.title || "Chart"} series={series} />;
   }
   if (block.block_type === "revision_diff") {
-    const items = (payload.items as Array<Record<string, unknown>>) || [];
+    const items =
+      (payload.items as Array<Record<string, unknown>>) ||
+      (payload.deltas as Array<Record<string, unknown>>) ||
+      [];
     return (
       <div className="space-y-1.5 rounded-md border border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-canvas)] p-2 text-[11px]">
         <div className="font-semibold text-[var(--axiom-text-primary)]">{block.title || "Revision Diff"}</div>
@@ -139,7 +209,15 @@ export function CopilotMessage({
   };
 
   const toolSummaries = message.tool_summaries ?? [];
-  const blocks = (message.blocks ?? []).filter((b) => b.block_type !== "action_bar");
+  const blocks = (message.blocks ?? []).filter(
+    (b) =>
+      b.block_type !== "action_bar" &&
+      !(
+        b.block_type === "warning" &&
+        (b.title === "External AI Model Blocked by Privacy Mode" ||
+          b.title === "AI Provider Fallback to Deterministic Engine")
+      )
+  );
   const unresolvedList = message.unresolved_information ?? [];
   const citations = message.citations ?? [];
   const actions = message.actions ?? [];
@@ -213,15 +291,19 @@ export function CopilotMessage({
         {lines.map((line, i) =>
           line.kind === "heading" ? (
             <div key={i} className="pt-1 text-xs font-bold text-[var(--axiom-text-primary)]">
-              {line.text}
+              <SafeInlineText text={line.text} idPrefix={`h-${i}`} />
             </div>
           ) : line.kind === "bullet" ? (
             <div key={i} className="flex items-start gap-1.5 pl-1">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--axiom-accent-secondary)]" />
-              <span>{line.text}</span>
+              <span>
+                <SafeInlineText text={line.text} idPrefix={`b-${i}`} />
+              </span>
             </div>
           ) : (
-            <p key={i}>{line.text}</p>
+            <p key={i}>
+              <SafeInlineText text={line.text} idPrefix={`p-${i}`} />
+            </p>
           )
         )}
       </div>
@@ -253,6 +335,10 @@ export function CopilotMessage({
             </button>
           ))}
         </div>
+      ) : null}
+
+      {message.status === "completed" && message.id ? (
+        <CopilotDiagnosticsDrawer messageId={message.id} workspaceId={message.workspace_id} />
       ) : null}
     </div>
   );

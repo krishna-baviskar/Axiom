@@ -2094,6 +2094,36 @@
         "title": "CopilotConversationDetailResponse",
         "type": "object"
       },
+      "CopilotConversationDiagnosticsResponse": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "focus_state": {
+            "additionalProperties": true,
+            "title": "Focus State",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CopilotTurnDiagnostics"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "conversation_id"
+        ],
+        "title": "CopilotConversationDiagnosticsResponse",
+        "type": "object"
+      },
       "CopilotConversationListResponse": {
         "properties": {
           "items": {
@@ -2226,6 +2256,33 @@
           }
         },
         "title": "CopilotConversationUpdateRequest",
+        "type": "object"
+      },
+      "CopilotDiagnosticsResponse": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/CopilotTurnDiagnostics"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "conversation_id",
+          "message_id",
+          "diagnostics"
+        ],
+        "title": "CopilotDiagnosticsResponse",
         "type": "object"
       },
       "CopilotMessageCreateRequest": {
@@ -2600,17 +2657,6 @@
             "title": "Cache Hit",
             "type": "boolean"
           },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
           "family": {
             "title": "Family",
             "type": "string"
@@ -2743,6 +2789,109 @@
           "output_schema"
         ],
         "title": "CopilotToolSpec",
+        "type": "object"
+      },
+      "CopilotTurnDiagnostics": {
+        "description": "Authorized developer trace of how a Copilot answer was planned, retrieved, and verified.",
+        "properties": {
+          "answer_plan": {
+            "additionalProperties": true,
+            "title": "Answer Plan",
+            "type": "object"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "detected_intent": {
+            "additionalProperties": true,
+            "title": "Detected Intent",
+            "type": "object"
+          },
+          "focus_state_after": {
+            "additionalProperties": true,
+            "title": "Focus State After",
+            "type": "object"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "model_route": {
+            "additionalProperties": true,
+            "title": "Model Route",
+            "type": "object"
+          },
+          "retrieval_hits_count": {
+            "default": 0,
+            "title": "Retrieval Hits Count",
+            "type": "integer"
+          },
+          "retrieval_hits_preview": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Retrieval Hits Preview",
+            "type": "array"
+          },
+          "retrieval_queries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Retrieval Queries",
+            "type": "array"
+          },
+          "subqueries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Subqueries",
+            "type": "array"
+          },
+          "sufficiency_checks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sufficiency Checks",
+            "type": "array"
+          },
+          "tools_executed": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tools Executed",
+            "type": "array"
+          },
+          "total_latency_ms": {
+            "default": 0.0,
+            "title": "Total Latency Ms",
+            "type": "number"
+          },
+          "verification_outcome": {
+            "additionalProperties": true,
+            "title": "Verification Outcome",
+            "type": "object"
+          }
+        },
+        "title": "CopilotTurnDiagnostics",
         "type": "object"
       },
       "CopilotUIAction": {
@@ -15177,6 +15326,154 @@
         ]
       }
     },
+    "/api/v1/copilot/conversations/{conversation_id}/diagnostics": {
+      "get": {
+        "operationId": "getCopilotConversationDiagnostics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotConversationDiagnosticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Security or request validation error"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Workspace authorization or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request payload exceeds configured limit"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Domain validation error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit or concurrency limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service dependency unavailable"
+          }
+        },
+        "summary": "Get Copilot Conversation Diagnostics",
+        "tags": [
+          "copilot"
+        ]
+      }
+    },
     "/api/v1/copilot/conversations/{conversation_id}/messages": {
       "post": {
         "operationId": "postCopilotMessage",
@@ -15462,6 +15759,154 @@
           }
         },
         "summary": "Cancel Copilot Message",
+        "tags": [
+          "copilot"
+        ]
+      }
+    },
+    "/api/v1/copilot/messages/{message_id}/diagnostics": {
+      "get": {
+        "operationId": "getCopilotMessageDiagnostics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotDiagnosticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Security or request validation error"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Workspace authorization or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request payload exceeds configured limit"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Domain validation error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limit or concurrency limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service dependency unavailable"
+          }
+        },
+        "summary": "Get Copilot Message Diagnostics",
         "tags": [
           "copilot"
         ]

@@ -58,7 +58,9 @@ CopilotStreamEventType = Literal[
     "context_resolved",
     "tool_started",
     "tool_completed",
+    "retrieval_progress",
     "evidence_found",
+    "verification_completed",
     "text_delta",
     "response_block",
     "warning",
@@ -202,6 +204,112 @@ class CopilotToolExecutionSummary(BaseModel):
     latency_ms: float = 0.0
     cache_hit: bool = False
     record_count: int = 0
+
+
+class StructuredQuestionIntent(BaseModel):
+    """Rich Phase 19 structured understanding of an arbitrary user question."""
+
+    raw_question: str
+    normalized_question: str
+    primary_intent: str
+    secondary_intents: list[str] = Field(default_factory=list)
+    user_objective: str = "general_query"
+    referenced_entities: list[str] = Field(default_factory=list)
+    requested_parameters: list[str] = Field(default_factory=list)
+    expected_answer_format: Literal[
+        "direct",
+        "summary",
+        "table",
+        "comparison",
+        "explanation",
+        "complete_list",
+        "step_by_step",
+    ] = "direct"
+    required_data_sources: list[str] = Field(default_factory=list)
+    current_context_used: dict[str, Any] = Field(default_factory=dict)
+    resolved_references: dict[str, str] = Field(default_factory=dict)
+    comparison_condition: dict[str, Any] = Field(default_factory=dict)
+    filters: dict[str, Any] = Field(default_factory=dict)
+    revision_scope: Literal["effective", "original", "diff", "historical"] = "effective"
+    requires_calculation: bool = False
+    requires_complete_list: bool = False
+    complexity: Literal["simple", "moderate", "complex"] = "simple"
+    ambiguities: list[str] = Field(default_factory=list)
+    needs_clarification: bool = False
+    clarification_question: str | None = None
+
+
+class SubQueryStep(BaseModel):
+    """Single executable sub-step produced by query decomposition."""
+
+    step_id: str
+    description: str
+    tool_name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    purpose: str = ""
+    depends_on: list[str] = Field(default_factory=list)
+
+
+class SufficiencyCheckResult(BaseModel):
+    """Result of evaluating whether retrieved evidence is sufficient to answer accurately."""
+
+    is_sufficient: bool = True
+    iteration: int = 1
+    missing_elements: list[str] = Field(default_factory=list)
+    follow_up_steps: list[SubQueryStep] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+class ConversationFocusState(BaseModel):
+    """Structured active entity, requirement, and source memory persisted per conversation."""
+
+    last_tender_id: str | None = None
+    last_revision_num: int | None = None
+    last_pump_id: str | None = None
+    last_pump_tag: str | None = None
+    last_requirement_id: str | None = None
+    last_requirement_label: str | None = None
+    last_document_id: str | None = None
+    last_document_name: str | None = None
+    last_finding_id: str | None = None
+    last_amendment_id: str | None = None
+    last_comparison_entities: list[str] = Field(default_factory=list)
+    last_comparison_tags: list[str] = Field(default_factory=list)
+    last_cited_sources: list[dict[str, Any]] = Field(default_factory=list)
+    last_parameter: str | None = None
+    last_intent: str | None = None
+    turn_count: int = 0
+
+
+class AnswerPlan(BaseModel):
+    """Pre-synthesis verified factual plan enforcing unit, ordering, logic, and source separation."""
+
+    headline: str = ""
+    sections: list[dict[str, Any]] = Field(default_factory=list)
+    verified_numbers: list[dict[str, Any]] = Field(default_factory=list)
+    ordered_rankings: list[dict[str, Any]] = Field(default_factory=list)
+    missing_disclosures: list[str] = Field(default_factory=list)
+    logical_alternatives: list[str] = Field(default_factory=list)
+    fact_vs_calc_notes: list[str] = Field(default_factory=list)
+
+
+class CopilotTurnDiagnostics(BaseModel):
+    """Authorized developer trace of how a Copilot answer was planned, retrieved, and verified."""
+
+    message_id: str | None = None
+    conversation_id: str | None = None
+    detected_intent: dict[str, Any] = Field(default_factory=dict)
+    subqueries: list[dict[str, Any]] = Field(default_factory=list)
+    tools_executed: list[dict[str, Any]] = Field(default_factory=list)
+    retrieval_queries: list[str] = Field(default_factory=list)
+    retrieval_hits_count: int = 0
+    retrieval_hits_preview: list[dict[str, Any]] = Field(default_factory=list)
+    sufficiency_checks: list[dict[str, Any]] = Field(default_factory=list)
+    answer_plan: dict[str, Any] = Field(default_factory=dict)
+    verification_outcome: dict[str, Any] = Field(default_factory=dict)
+    model_route: dict[str, Any] = Field(default_factory=dict)
+    focus_state_after: dict[str, Any] = Field(default_factory=dict)
+    total_latency_ms: float = 0.0
     error: str | None = None
 
 
@@ -270,3 +378,109 @@ class CopilotToolResult(BaseModel):
     latency_ms: float = 0.0
     cache_hit: bool = False
     record_count: int = 0
+
+
+class StructuredQuestionIntent(BaseModel):
+    """Rich Phase 19 structured understanding of an arbitrary user question."""
+
+    raw_question: str
+    normalized_question: str
+    primary_intent: str
+    secondary_intents: list[str] = Field(default_factory=list)
+    user_objective: str = "general_query"
+    referenced_entities: list[str] = Field(default_factory=list)
+    requested_parameters: list[str] = Field(default_factory=list)
+    expected_answer_format: Literal[
+        "direct",
+        "summary",
+        "table",
+        "comparison",
+        "explanation",
+        "complete_list",
+        "step_by_step",
+    ] = "direct"
+    required_data_sources: list[str] = Field(default_factory=list)
+    current_context_used: dict[str, Any] = Field(default_factory=dict)
+    resolved_references: dict[str, str] = Field(default_factory=dict)
+    comparison_condition: dict[str, Any] = Field(default_factory=dict)
+    filters: dict[str, Any] = Field(default_factory=dict)
+    revision_scope: Literal["effective", "original", "diff", "historical"] = "effective"
+    requires_calculation: bool = False
+    requires_complete_list: bool = False
+    complexity: Literal["simple", "moderate", "complex"] = "simple"
+    ambiguities: list[str] = Field(default_factory=list)
+    needs_clarification: bool = False
+    clarification_question: str | None = None
+
+
+class SubQueryStep(BaseModel):
+    """Single executable sub-step produced by query decomposition."""
+
+    step_id: str
+    description: str
+    tool_name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    purpose: str = ""
+    depends_on: list[str] = Field(default_factory=list)
+
+
+class SufficiencyCheckResult(BaseModel):
+    """Result of evaluating whether retrieved evidence is sufficient to answer accurately."""
+
+    is_sufficient: bool = True
+    iteration: int = 1
+    missing_elements: list[str] = Field(default_factory=list)
+    follow_up_steps: list[SubQueryStep] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+class ConversationFocusState(BaseModel):
+    """Structured active entity, requirement, and source memory persisted per conversation."""
+
+    last_tender_id: str | None = None
+    last_revision_num: int | None = None
+    last_pump_id: str | None = None
+    last_pump_tag: str | None = None
+    last_requirement_id: str | None = None
+    last_requirement_label: str | None = None
+    last_document_id: str | None = None
+    last_document_name: str | None = None
+    last_finding_id: str | None = None
+    last_amendment_id: str | None = None
+    last_comparison_entities: list[str] = Field(default_factory=list)
+    last_comparison_tags: list[str] = Field(default_factory=list)
+    last_cited_sources: list[dict[str, Any]] = Field(default_factory=list)
+    last_parameter: str | None = None
+    last_intent: str | None = None
+    turn_count: int = 0
+
+
+class AnswerPlan(BaseModel):
+    """Pre-synthesis verified factual plan enforcing unit, ordering, logic, and source separation."""
+
+    headline: str = ""
+    sections: list[dict[str, Any]] = Field(default_factory=list)
+    verified_numbers: list[dict[str, Any]] = Field(default_factory=list)
+    ordered_rankings: list[dict[str, Any]] = Field(default_factory=list)
+    missing_disclosures: list[str] = Field(default_factory=list)
+    logical_alternatives: list[str] = Field(default_factory=list)
+    fact_vs_calc_notes: list[str] = Field(default_factory=list)
+
+
+class CopilotTurnDiagnostics(BaseModel):
+    """Authorized developer trace of how a Copilot answer was planned, retrieved, and verified."""
+
+    message_id: str | None = None
+    conversation_id: str | None = None
+    detected_intent: dict[str, Any] = Field(default_factory=dict)
+    subqueries: list[dict[str, Any]] = Field(default_factory=list)
+    tools_executed: list[dict[str, Any]] = Field(default_factory=list)
+    retrieval_queries: list[str] = Field(default_factory=list)
+    retrieval_hits_count: int = 0
+    retrieval_hits_preview: list[dict[str, Any]] = Field(default_factory=list)
+    sufficiency_checks: list[dict[str, Any]] = Field(default_factory=list)
+    answer_plan: dict[str, Any] = Field(default_factory=dict)
+    verification_outcome: dict[str, Any] = Field(default_factory=dict)
+    model_route: dict[str, Any] = Field(default_factory=dict)
+    focus_state_after: dict[str, Any] = Field(default_factory=dict)
+    total_latency_ms: float = 0.0

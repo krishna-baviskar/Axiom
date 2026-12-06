@@ -50,8 +50,8 @@ class CopilotAnswerCache:
             workspace_id=workspace_id,
             namespace="ai_outputs",
             input_content_hash=input_hash,
-            schema_version="axiom-copilot-v1",
-            prompt_version="copilot-v1.0",
+            schema_version="axiom-copilot-v2",
+            prompt_version="copilot-v2.1-phase19",
             model_identifier=f"{provider_id}:{model_id}",
             processing_settings={
                 "privacy_scope": privacy_scope,

@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/form-primitives";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import {
   useRunHyperCoreIncrementalMutation,
   useTimelineQuery,
@@ -25,6 +26,12 @@ export function TimeMachineView({ tenderId }: { tenderId: string }) {
   const timeline = useTimelineQuery(tenderId, selectedCheckpoint);
   const uploadMutation = useUploadDocumentsBatchMutation(tenderId);
   const incrementalMutation = useRunHyperCoreIncrementalMutation(tenderId);
+
+  usePageContext({
+    pageType: "revisions",
+    revisionId: selectedCheckpoint ?? timeline.data?.selected_revision_num ?? null,
+    interactionState: { selectedCheckpoint: selectedCheckpoint ?? null },
+  });
 
   const handleUploadAndRecompile = async () => {
     if (amendmentFiles.length === 0) return;

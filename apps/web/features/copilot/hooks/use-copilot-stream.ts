@@ -45,6 +45,12 @@ export function useCopilotStream() {
           const toolName = String(parsed.payload.tool_name || "tool");
           const rat = String(parsed.payload.rationale || toolName);
           pushLiveOperation(rat || `Running ${toolName}`);
+        } else if (parsed.eventType === "retrieval_progress") {
+          const msg = String(parsed.payload.message || parsed.payload.stage || "Inspecting documents");
+          pushLiveOperation(msg);
+        } else if (parsed.eventType === "verification_completed") {
+          const status = String(parsed.payload.verification_status || "verified");
+          pushLiveOperation(`Verification: ${status}`);
         } else if (parsed.eventType === "warning" && parsed.payload.kind === "operation_status") {
           pushLiveOperation(String(parsed.payload.message || "Analyzing"));
         } else if (parsed.eventType === "text_delta") {
@@ -66,7 +72,9 @@ export function useCopilotStream() {
         "context_resolved",
         "tool_started",
         "tool_completed",
+        "retrieval_progress",
         "evidence_found",
+        "verification_completed",
         "text_delta",
         "response_block",
         "warning",

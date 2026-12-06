@@ -23,6 +23,7 @@ from axiom.persistence.database import create_db_engine, create_session_factory
 from axiom.providers.base import ProviderCancelledError, ProviderError, StructuredOutputValidationError
 from axiom.providers.circuit_breaker import CircuitBreakerRegistry
 from axiom.providers.contracts import (
+    ALL_AXIOM_TASKS,
     AxiomTaskType,
     BudgetConfig,
     CloudConsentRecord,
@@ -575,7 +576,7 @@ def test_ssrf_allowlist_and_authenticated_gateway_api_routes(tmp_path: Path) -> 
 
         rt_res = client.get(f"/api/v1/ai/routing?workspace_id={ws_a}")
         assert rt_res.status_code == 200
-        assert len(rt_res.json()["policy"]["task_assignments"]) == 11
+        assert len(rt_res.json()["policy"]["task_assignments"]) == len(ALL_AXIOM_TASKS)
 
         put_rt = client.put(
             "/api/v1/ai/routing",

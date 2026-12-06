@@ -32,7 +32,7 @@ export function CopilotHistory({
   };
 
   return (
-    <div className="flex-1 space-y-2 overflow-y-auto p-3">
+    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold">Saved Copilot Conversations</span>
         <Button type="button" variant="ghost" size="sm" onClick={onClose} className="h-6 text-[11px]">

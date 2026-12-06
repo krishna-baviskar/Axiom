@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/form-primitives";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import {
   useHyperCoreMetricsQuery,
   useHyperCoreSearchQuery,
@@ -28,6 +29,10 @@ export function HyperCoreMonitorView({ tenderId }: { tenderId: string }) {
   const [ftsInput, setFtsInput] = React.useState("");
   const [ftsQuery, setFtsQuery] = React.useState("");
   const ftsResults = useHyperCoreSearchQuery(tenderId, ftsQuery);
+  usePageContext({
+    pageType: "performance",
+    activeFilters: { ftsQuery },
+  });
 
   if (metrics.isLoading) return <PanelLoadingSkeleton rows={6} />;
 

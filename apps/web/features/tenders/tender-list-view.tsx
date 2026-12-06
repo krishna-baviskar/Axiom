@@ -11,6 +11,7 @@ import { AccessibleDialog } from "@/components/ui/dialog";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/form-primitives";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import { MarketIntelligencePanel } from "@/features/tenders/market-intelligence-panel";
 import { useDeleteTenderMutation, useTendersQuery } from "@/hooks/use-axiom";
 import { useWorkspaceStore } from "@/stores/workspace-store";
@@ -20,6 +21,10 @@ export function TenderListView() {
   const { activeWorkspaceId, activeTenderId, setActiveTenderId } = useWorkspaceStore();
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
+  usePageContext({
+    pageType: "tenders_list",
+    activeFilters: { search, statusFilter },
+  });
   const [confirmDelete, setConfirmDelete] = React.useState<{ id: string; title: string } | null>(null);
 
   const tenders = useTendersQuery(activeWorkspaceId ?? undefined, search.trim() || undefined);

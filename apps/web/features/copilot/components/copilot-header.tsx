@@ -23,7 +23,7 @@ export function CopilotHeader({
   onClose: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)] px-3 py-2.5">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--axiom-border-subtle)] bg-[var(--axiom-bg-surface)] px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--axiom-accent-primary-tint)] text-[var(--axiom-accent-primary)]">
           <Sparkles className="h-4 w-4" />

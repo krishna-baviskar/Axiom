@@ -203,24 +203,27 @@ def _tool_get_reconstruction_findings(runtime: CopilotToolRuntime, _args: dict[s
 
 
 def _tool_investigate_missing_requirement(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
-    """Invoke existing read-only Zero-Loss residual extraction without mutating tender facts silently."""
+    """Invoke existing read-only Zero-Loss residual extraction with persisted requirements and pumps."""
+    from axiom.copilot.retrieval import load_persisted_domain_models
+
     if not runtime.tender_id:
         return CopilotToolResult(tool_name="investigate_missing_requirement", family="zero_loss", success=False, summary="No tender selected.", error="missing_tender_id")
     dindex, doc_rows = _build_index_from_persisted_pack(runtime.db, runtime.tender_id, runtime.workspace_id)
     doc_name_by_id = {d.id: d.original_filename for d in doc_rows}
+    c_pumps, c_reqs, c_comms, _, _, _, _, _, _ = load_persisted_domain_models(runtime.db, runtime.tender_id)
     frag_recs, atomic_obs, _counts = build_conservation_ledger(
         doc_index=dindex,
-        technical_requirements=[],
-        commercial_conditions=[],
+        technical_requirements=c_reqs,
+        commercial_conditions=c_comms,
     )
     reg = ParameterRegistry()
     rec_tech, rec_comm, _enrich = recover_from_residuals(
         doc_index=dindex,
         fragment_records=frag_recs,
         atomic_obligations=atomic_obs,
-        technical_requirements=[],
-        commercial_conditions=[],
-        pumps=[],
+        technical_requirements=c_reqs,
+        commercial_conditions=c_comms,
+        pumps=c_pumps,
         tender_id=runtime.tender_id,
         registry=reg,
     )

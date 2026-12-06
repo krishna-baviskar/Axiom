@@ -4,9 +4,11 @@ import type {
   CopilotCapabilitiesResponse,
   CopilotConversationCreateRequest,
   CopilotConversationDetailResponse,
+  CopilotConversationDiagnosticsResponse,
   CopilotConversationListResponse,
   CopilotConversationSummaryResponse,
   CopilotConversationUpdateRequest,
+  CopilotDiagnosticsResponse,
   CopilotMessageCreateRequest,
   CopilotMessageTurnResponse,
   CopilotPageContext,
@@ -111,5 +113,19 @@ export const copilotApi = {
     if (tenderId) q.set("tender_id", tenderId);
     const suffix = q.toString() ? `?${q.toString()}` : "";
     return requestJson<CopilotUsageResponse>(`/api/v1/copilot/usage${suffix}`);
+  },
+
+  getMessageDiagnostics: (messageId: string, workspaceId?: string | null) => {
+    const suffix = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : "";
+    return requestJson<CopilotDiagnosticsResponse>(
+      `/api/v1/copilot/messages/${encodeURIComponent(messageId)}/diagnostics${suffix}`
+    );
+  },
+
+  getConversationDiagnostics: (conversationId: string, workspaceId?: string | null) => {
+    const suffix = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : "";
+    return requestJson<CopilotConversationDiagnosticsResponse>(
+      `/api/v1/copilot/conversations/${encodeURIComponent(conversationId)}/diagnostics${suffix}`
+    );
   },
 };

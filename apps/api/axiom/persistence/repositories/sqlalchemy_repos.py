@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from axiom.core.errors import ConflictError
@@ -35,6 +36,27 @@ class SqlAlchemyWorkspaceRepository:
         self._session.commit()
         self._session.refresh(workspace)
         return workspace
+
+    def get_or_create(self, *, slug: str, name: str, description: str | None = None) -> Workspace:
+        """Idempotently resolve or create a default workspace under concurrent startup requests."""
+        existing = self.get_by_slug(slug)
+        if existing is not None:
+            return existing
+        workspace = Workspace(slug=slug, name=name, description=description)
+        self._session.add(workspace)
+        try:
+            self._session.commit()
+            self._session.refresh(workspace)
+            return workspace
+        except IntegrityError:
+            self._session.rollback()
+            existing_after = self.get_by_slug(slug)
+            if existing_after is not None:
+                return existing_after
+            existing_all = self.list_workspaces()
+            if existing_all:
+                return existing_all[0]
+            raise
 
     def count(self) -> int:
         stmt = select(func.count()).select_from(Workspace)

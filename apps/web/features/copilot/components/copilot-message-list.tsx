@@ -33,7 +33,7 @@ export function CopilotMessageList({
   }, [messages.length, liveText, isSending, reduced]);
 
   return (
-    <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
       {messages.map((m, idx) => (
         <CopilotMessage
           key={m.id}

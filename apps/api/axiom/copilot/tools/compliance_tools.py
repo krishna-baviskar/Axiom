@@ -25,7 +25,7 @@ def _tool_list_commercial_conditions(runtime: CopilotToolRuntime, _args: dict[st
             )
         ).all()
     )
-    cits = build_citations_for_requirement_ids(runtime.db, tender_id=runtime.tender_id, requirement_ids=[r.id for r in rows], limit=8)
+    cits = build_citations_for_requirement_ids(runtime.db, tender_id=runtime.tender_id, requirement_ids=[r.id for r in rows], limit=40)
     return CopilotToolResult(
         tool_name="list_commercial_conditions",
         family="compliance",
@@ -66,12 +66,12 @@ def _tool_list_critical_conditions(runtime: CopilotToolRuntime, args: dict[str, 
     all_conds = res.data.get("conditions", [])
     critical = [
         c for c in all_conds if str(c.get("criticality", "")).lower() in {"dealbreaker", "critical", "high"}
-    ] or all_conds[:10]
+    ] or all_conds
     return CopilotToolResult(
         tool_name="list_critical_conditions",
         family="compliance",
         summary=f"Found {len(critical)} mandatory/high-criticality commercial condition(s) (logical OR/exceptions preserved).",
-        data={"critical_conditions": critical},
+        data={"critical_conditions": critical, "total_conditions": len(all_conds)},
         citations=res.citations,
         fact_kind="effective_requirement",
         record_count=len(critical),
@@ -95,15 +95,30 @@ def _tool_get_submission_deadlines(runtime: CopilotToolRuntime, _args: dict[str,
 
 
 def _tool_get_required_documents(runtime: CopilotToolRuntime, _args: dict[str, Any]) -> CopilotToolResult:
+    from axiom.copilot.retrieval import search_tender_clauses_and_fragments
+
     if not runtime.tender_id:
         return CopilotToolResult(tool_name="get_required_documents", family="compliance", success=False, summary="No tender selected.", error="missing_tender_id")
     rep = _build_live_compliance_payload(runtime.db, runtime.tender_id)
-    items = rep.checklist.get("items", [])
+    items = list(rep.checklist.get("items", []))
+    req_cits = build_citations_for_requirement_ids(
+        runtime.db,
+        tender_id=runtime.tender_id,
+        requirement_ids=[str(it.get("condition_id")) for it in items if it.get("condition_id")],
+        limit=24,
+    )
+    hits, frag_cits = search_tender_clauses_and_fragments(
+        runtime.db,
+        tender_id=runtime.tender_id,
+        query="mandatory document checklist annexure certificate enclosure bid submittal required",
+        limit=8,
+    )
     return CopilotToolResult(
         tool_name="get_required_documents",
         family="compliance",
-        summary=f"Submission checklist contains {len(items)} required document(s).",
-        data=rep.checklist,
+        summary=f"Submission checklist contains {len(items)} required document item(s) plus {len(hits)} supporting clause hit(s).",
+        data={**rep.checklist, "supporting_document_clauses": hits},
+        citations=(req_cits + frag_cits)[:24],
         fact_kind="effective_requirement",
         record_count=len(items),
     )

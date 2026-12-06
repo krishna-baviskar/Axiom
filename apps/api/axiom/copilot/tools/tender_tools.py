@@ -227,6 +227,52 @@ def _tool_get_current_revision(runtime: CopilotToolRuntime, args: dict[str, Any]
     )
 
 
+def _tool_get_tender_kpi_overview(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
+    from axiom.persistence.models import DocumentFragment, ValidationFinding
+    from sqlalchemy import func
+
+    tid = _resolve_tid(runtime, args)
+    if not tid:
+        return CopilotToolResult(tool_name="get_tender_kpi_overview", family="tender", success=False, summary="No tender selected.", error="missing_tender_id")
+
+    overview = _tool_get_tender_overview(runtime, {"tender_id": tid})
+    if not overview.success:
+        return overview
+    frag_total = runtime.db.scalar(select(func.count(DocumentFragment.id)).where(DocumentFragment.tender_pack_id == tid)) or 0
+    unresolved_frags = runtime.db.scalar(
+        select(func.count(DocumentFragment.id)).where(
+            DocumentFragment.tender_pack_id == tid,
+            DocumentFragment.disposition.in_(["unresolved", "unreadable"]),
+        )
+    ) or 0
+    open_findings = runtime.db.scalar(
+        select(func.count(ValidationFinding.id)).where(
+            ValidationFinding.tender_pack_id == tid,
+            ValidationFinding.resolution_status == "open",
+        )
+    ) or 0
+    return CopilotToolResult(
+        tool_name="get_tender_kpi_overview",
+        family="tender",
+        summary=f"KPI overview: {overview.summary} Open findings={open_findings}, unresolved fragments={unresolved_frags}/{frag_total}.",
+        data={
+            **overview.data,
+            "fragment_total": frag_total,
+            "unresolved_fragments": unresolved_frags,
+            "open_findings": open_findings,
+            "kpi_definitions": {
+                "requested_pumps": "Count of distinct PumpEntity rows classified as lifecycle_class='new_equipment'.",
+                "total_requested_units": "Sum of quantity_requested across new_equipment pumps (excluding existing/dismantle/spare/unrelated).",
+                "effective_requirements": "Count of Requirement rows with effective_status='effective' after applying superseding addenda.",
+                "unresolved_fragments": "DocumentFragment rows with disposition in {'unresolved','unreadable'} tracked by Zero-Loss accounting.",
+                "open_findings": "ValidationFinding rows with resolution_status='open' generated deterministically by Pint/Decimal/Z3 proofs.",
+            },
+        },
+        fact_kind="extracted_fact",
+        record_count=1,
+    )
+
+
 def register_tender_tools(registry: CopilotToolRegistry) -> None:
     empty_obj = {"type": "object", "properties": {}}
     tender_arg = {
@@ -235,6 +281,7 @@ def register_tender_tools(registry: CopilotToolRegistry) -> None:
     }
     specs = [
         ("get_tender_overview", "Fetch Sales Engineer tender overview KPIs and counts.", tender_arg, _tool_get_tender_overview),
+        ("get_tender_kpi_overview", "Explain exact dashboard KPI counts and calculation formulas for the tender.", tender_arg, _tool_get_tender_kpi_overview),
         ("list_authorized_tenders", "List tender packs accessible in the caller's workspace.", {"type": "object", "properties": {"search": {"type": "string"}, "limit": {"type": "integer"}}}, _tool_list_authorized_tenders),
         ("compare_tenders", "Compare key metrics across authorized tender packs.", {"type": "object", "properties": {"tender_ids": {"type": "array", "items": {"type": "string"}}}}, _tool_compare_tenders),
         ("get_tender_metadata", "Return tender pack title, reference, status, profile, and active revision.", tender_arg, _tool_get_tender_metadata),

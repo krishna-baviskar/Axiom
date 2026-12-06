@@ -113,7 +113,8 @@ describe("Phase 18 AXIOM Copilot UI & Security", () => {
     await waitFor(() => {
       expect(screen.getByTestId("copilot-panel")).toBeInTheDocument();
       expect(screen.getByTestId("copilot-context-bar")).toHaveTextContent("Pump Explorer");
-      expect(screen.getByText(/How many pumps are required\?/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Suggested Context Questions/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Ask AXIOM Copilot")).toBeInTheDocument();
     });
 
     // Collapse & re-open cleanly with accessible keyboard/button trigger
@@ -124,14 +125,14 @@ describe("Phase 18 AXIOM Copilot UI & Security", () => {
     expect(screen.getByTestId("copilot-panel")).toBeInTheDocument();
   });
 
-  it("renders typed blocks, strips script injection, navigates safely on citations, and blocks external URLs", () => {
+  it("renders typed blocks, strips script injection, navigates safely on citations, and blocks external URLs", async () => {
     const mockMsg: CopilotMessageResponse = {
       id: "m-1",
       conversation_id: "c-1",
       workspace_id: "ws-1",
       tender_pack_id: "t-1",
       role: "assistant",
-      content: "### Quantity Check\nTotal requested units: 3.<script>alert('xss')</script>",
+      content: "### Quantity Check\n- **Total requested units:** **`3`** in `free_only` mode.<script>alert('xss')</script>",
       status: "completed",
       intent: "exact_factual",
       scope_mode: "current_tender",
@@ -187,6 +188,9 @@ describe("Phase 18 AXIOM Copilot UI & Security", () => {
     );
 
     expect(container.querySelector("script")).toBeNull();
+    expect(container.querySelector("strong")?.textContent).toContain("Total requested units:");
+    expect(container.querySelector("code")?.textContent).toBe("3");
+    expect(container.textContent).not.toContain("**");
     expect(screen.getByText(/Earlier turns referenced Rev #1/i)).toBeInTheDocument();
     expect(screen.getByText(/Pump Quantities/i)).toBeInTheDocument();
 
@@ -194,6 +198,41 @@ describe("Phase 18 AXIOM Copilot UI & Security", () => {
     expect(pushMock).toHaveBeenCalledWith(
       "/tenders/t-1/evidence?doc=doc-99&page=1&evidence=ev-99&req=req-99"
     );
+
+    // Phase 19: Developer Diagnostics drawer stays collapsed until explicitly clicked
+    const diagBtn = screen.getByRole("button", { name: /Diagnostics/i });
+    expect(diagBtn).toHaveAttribute("aria-expanded", "false");
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          workspace_id: "ws-1",
+          conversation_id: "conv-1",
+          message_id: "msg-99",
+          diagnostics: {
+            message_id: "msg-99",
+            conversation_id: "conv-1",
+            detected_intent: { primary_intent: "pump_quantity", user_objective: "pump_quantity", complexity: "simple" },
+            subqueries: [{ tool_name: "calculate_total_quantity", rationale: "Sum supply units" }],
+            tools_executed: [],
+            retrieval_queries: [],
+            retrieval_hits_count: 2,
+            retrieval_hits_preview: [],
+            sufficiency_checks: [{ iteration: 1, is_sufficient: true, notes: ["All required evidence found"] }],
+            answer_plan: {},
+            verification_outcome: { status: "verified_deterministic" },
+            model_route: { provider_id: "rules_only", model_id: "deterministic", input_tokens: 0, output_tokens: 0 },
+            focus_state_after: {},
+            total_latency_ms: 14.5,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+    fireEvent.click(diagBtn);
+    await waitFor(() => {
+      expect(screen.getByText(/intent: pump_quantity/i)).toBeInTheDocument();
+      expect(screen.getByText(/calculate_total_quantity/i)).toBeInTheDocument();
+    });
 
     // Unsafe URLs must be rejected by action registry
     expect(

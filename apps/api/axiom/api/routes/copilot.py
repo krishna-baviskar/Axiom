@@ -15,9 +15,11 @@ from axiom.api.schemas import (
     CopilotContextResponse,
     CopilotConversationCreateRequest,
     CopilotConversationDetailResponse,
+    CopilotConversationDiagnosticsResponse,
     CopilotConversationListResponse,
     CopilotConversationSummaryResponse,
     CopilotConversationUpdateRequest,
+    CopilotDiagnosticsResponse,
     CopilotMessageCreateRequest,
     CopilotMessageResponse,
     CopilotMessageTurnResponse,
@@ -411,3 +413,41 @@ def get_copilot_usage(
     svc = CopilotService(settings, db)
     usage = svc.get_usage(principal=principal, workspace_id=workspace_id, tender_id=tender_id)
     return CopilotUsageResponse.model_validate(usage)
+
+
+@router.get(
+    "/messages/{message_id}/diagnostics",
+    response_model=CopilotDiagnosticsResponse,
+    operation_id="getCopilotMessageDiagnostics",
+)
+def get_copilot_message_diagnostics(
+    message_id: str,
+    workspace_id: str | None = Query(default=None),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    settings: Settings = Depends(get_app_settings),
+    db: Session = Depends(get_db),
+) -> CopilotDiagnosticsResponse:
+    svc = CopilotService(settings, db)
+    out = svc.get_message_diagnostics(
+        principal=principal, message_id=message_id, workspace_id=workspace_id
+    )
+    return CopilotDiagnosticsResponse.model_validate(out)
+
+
+@router.get(
+    "/conversations/{conversation_id}/diagnostics",
+    response_model=CopilotConversationDiagnosticsResponse,
+    operation_id="getCopilotConversationDiagnostics",
+)
+def get_copilot_conversation_diagnostics(
+    conversation_id: str,
+    workspace_id: str | None = Query(default=None),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    settings: Settings = Depends(get_app_settings),
+    db: Session = Depends(get_db),
+) -> CopilotConversationDiagnosticsResponse:
+    svc = CopilotService(settings, db)
+    out = svc.get_conversation_diagnostics(
+        principal=principal, conversation_id=conversation_id, workspace_id=workspace_id
+    )
+    return CopilotConversationDiagnosticsResponse.model_validate(out)

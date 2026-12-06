@@ -18,6 +18,28 @@ from axiom.persistence.models import PumpEntity, Requirement, ValidationFinding
 _G = Decimal("9.80665")
 
 
+def _resolve_pump_id_with_tag(runtime: CopilotToolRuntime, args: dict[str, Any]) -> str | None:
+    """Resolve explicit pump_id, explicit pump_tag (incl. aliases), or selected UI pump_id cleanly."""
+    pid = str(args.get("pump_id") or "").strip()
+    if pid:
+        return pid
+    tag = str(args.get("pump_tag") or "").strip().lower()
+    if tag and runtime.tender_id:
+        pumps = list(
+            runtime.db.scalars(select(PumpEntity).where(PumpEntity.tender_pack_id == runtime.tender_id)).all()
+        )
+        tag_cmp = "".join(ch for ch in tag if ch.isalnum())
+        for p in pumps:
+            cands = [p.primary_tag, *(p.aliases_json or [])]
+            if any(c and c.lower() == tag for c in cands):
+                return p.id
+            if any(c and "".join(ch for ch in c.lower() if ch.isalnum()) == tag_cmp for c in cands):
+                return p.id
+            if p.service_name and tag in p.service_name.lower():
+                return p.id
+    return str(runtime.context.page_context.selected_pump_id or "").strip() or None
+
+
 def _get_pump_numeric_inputs(runtime: CopilotToolRuntime, pump_id: str | None) -> tuple[dict[str, Decimal], list[str], list[str]]:
     """Load exact DB normalized requirements without inventing missing inputs."""
     if not runtime.tender_id:
@@ -56,7 +78,7 @@ def _get_pump_numeric_inputs(runtime: CopilotToolRuntime, pump_id: str | None) -
 
 
 def _tool_calculate_hydraulic_power(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
-    pump_id = str(args.get("pump_id") or runtime.context.page_context.selected_pump_id or "").strip() or None
+    pump_id = _resolve_pump_id_with_tag(runtime, args)
     vals, req_ids, _ = _get_pump_numeric_inputs(runtime, pump_id)
     q = Decimal(str(args["flow_m3h"])) if args.get("flow_m3h") is not None else vals.get("rated_flow")
     h = Decimal(str(args["head_m"])) if args.get("head_m") is not None else vals.get("differential_head")
@@ -102,11 +124,12 @@ def _tool_calculate_hydraulic_power(runtime: CopilotToolRuntime, args: dict[str,
 
 
 def _tool_calculate_shaft_power(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
-    hyd_res = _tool_calculate_hydraulic_power(runtime, args)
+    resolved_pid = _resolve_pump_id_with_tag(runtime, args)
+    eff_args = {**args, "pump_id": resolved_pid} if resolved_pid else dict(args)
+    hyd_res = _tool_calculate_hydraulic_power(runtime, eff_args)
     if hyd_res.unresolved:
         return hyd_res.model_copy(update={"tool_name": "calculate_shaft_power"})
-    pump_id = str(args.get("pump_id") or runtime.context.page_context.selected_pump_id or "").strip() or None
-    vals, req_ids, _ = _get_pump_numeric_inputs(runtime, pump_id)
+    vals, req_ids, _ = _get_pump_numeric_inputs(runtime, resolved_pid)
     eff = Decimal(str(args["efficiency_pct"])) if args.get("efficiency_pct") is not None else vals.get("efficiency")
     if eff is None or eff <= 0:
         return CopilotToolResult(
@@ -132,11 +155,12 @@ def _tool_calculate_shaft_power(runtime: CopilotToolRuntime, args: dict[str, Any
 
 
 def _tool_validate_motor_requirement(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
-    shaft_res = _tool_calculate_shaft_power(runtime, args)
+    resolved_pid = _resolve_pump_id_with_tag(runtime, args)
+    eff_args = {**args, "pump_id": resolved_pid} if resolved_pid else dict(args)
+    shaft_res = _tool_calculate_shaft_power(runtime, eff_args)
     if shaft_res.unresolved:
         return shaft_res.model_copy(update={"tool_name": "validate_motor_requirement"})
-    pump_id = str(args.get("pump_id") or runtime.context.page_context.selected_pump_id or "").strip() or None
-    vals, _, _ = _get_pump_numeric_inputs(runtime, pump_id)
+    vals, _, _ = _get_pump_numeric_inputs(runtime, resolved_pid)
     motor_kw = Decimal(str(args["motor_power_kw"])) if args.get("motor_power_kw") is not None else vals.get("motor_power")
     if motor_kw is None:
         return CopilotToolResult(
@@ -278,8 +302,9 @@ def _tool_explain_engineering_finding(runtime: CopilotToolRuntime, args: dict[st
 def _tool_simulate_counterfactual(runtime: CopilotToolRuntime, args: dict[str, Any]) -> CopilotToolResult:
     if not runtime.tender_id:
         return CopilotToolResult(tool_name="simulate_counterfactual", family="engineering", success=False, summary="No tender selected.", error="missing_tender_id")
+    resolved_pid = _resolve_pump_id_with_tag(runtime, args)
     req = CounterfactualScenarioRequest(
-        pump_id=args.get("pump_id") or runtime.context.page_context.selected_pump_id,
+        pump_id=resolved_pid,
         scenario_name=str(args.get("scenario_name") or "Copilot Hypothetical Boundary Simulation"),
         flow_m3h=args.get("flow_m3h"),
         head_m=args.get("head_m"),
@@ -322,6 +347,7 @@ def register_engineering_tools(registry: CopilotToolRegistry) -> None:
         "type": "object",
         "properties": {
             "pump_id": {"type": "string"},
+            "pump_tag": {"type": "string"},
             "flow_m3h": {"type": "number"},
             "head_m": {"type": "number"},
             "density_kg_m3": {"type": "number"},

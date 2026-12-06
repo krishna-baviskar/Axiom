@@ -17,11 +17,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { PanelLoadingSkeleton } from "@/components/common/loading-states";
+import { usePageContext } from "@/features/copilot/hooks/use-page-context";
 import { useDocumentsQuery, useTenderOverviewQuery } from "@/hooks/use-axiom";
 
 export function TenderOverviewView({ tenderId }: { tenderId: string }) {
   const overview = useTenderOverviewQuery(tenderId);
   const documents = useDocumentsQuery(tenderId);
+  usePageContext({
+    pageType: "tender_overview",
+    interactionState: { tenderId },
+  });
 
   if (overview.isLoading) return <PanelLoadingSkeleton rows={5} />;
 

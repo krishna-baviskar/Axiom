@@ -5,9 +5,11 @@ export type {
   CopilotCitation,
   CopilotConversationCreateRequest,
   CopilotConversationDetailResponse,
+  CopilotConversationDiagnosticsResponse,
   CopilotConversationListResponse,
   CopilotConversationSummaryResponse,
   CopilotConversationUpdateRequest,
+  CopilotDiagnosticsResponse,
   CopilotMessageCreateRequest,
   CopilotMessageResponse,
   CopilotMessageTurnResponse,
@@ -21,6 +23,7 @@ export type {
   CopilotSuggestionsResponse,
   CopilotToolExecutionSummary,
   CopilotToolSpec,
+  CopilotTurnDiagnostics,
   CopilotUIAction,
   CopilotUsageResponse,
 } from "@axiom/contracts";
@@ -32,7 +35,9 @@ export type CopilotStreamEventType =
   | "context_resolved"
   | "tool_started"
   | "tool_completed"
+  | "retrieval_progress"
   | "evidence_found"
+  | "verification_completed"
   | "text_delta"
   | "response_block"
   | "warning"

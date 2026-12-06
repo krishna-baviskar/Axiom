@@ -333,6 +333,57 @@ def test_copilot_end_to_end_scenarios_a_through_i_and_cache_invalidation(tmp_pat
         assert any(b["block_type"] == "warning" for b in inj_env["blocks"])
         assert "sk-" not in inj_env["answer_text"]
 
+        # Greeting, FTS5 search_document_content, workspace-page auto-resolution, & privacy attribution
+        turn_greet = client.post(
+            f"/api/v1/copilot/conversations/{conv_id}/messages",
+            json={
+                "question": "hi",
+                "page_context": {"route": "/settings/ai-providers", "page_type": "ai_providers", "workspace_id": ws_id},
+            },
+        )
+        assert turn_greet.status_code == 200
+        assert "AXIOM Copilot" in turn_greet.json()["envelope"]["answer_text"]
+        assert "Municipal Waterworks Pumping Station" in turn_greet.json()["envelope"]["answer_text"]
+
+        turn_fts = client.post(
+            f"/api/v1/copilot/conversations/{conv_id}/messages",
+            json={
+                "question": "What does API 610 raw water clause say?",
+                "page_context": {"route": f"/tenders/{tid}/evidence", "page_type": "evidence", "tender_id": tid, "workspace_id": ws_id},
+            },
+        )
+        assert turn_fts.status_code == 200
+        fts_env = turn_fts.json()["envelope"]
+        assert any(t["tool_name"] == "search_document_content" and t["status"] == "completed" for t in fts_env["tool_summaries"])
+        assert "TypeError" not in fts_env["answer_text"]
+
+        turn_ws_pump = client.post(
+            f"/api/v1/copilot/conversations/{conv_id}/messages",
+            json={
+                "question": "how many pump are there",
+                "page_context": {"route": "/settings/ai-providers", "page_type": "ai_providers", "workspace_id": ws_id},
+                "preferred_provider": "openrouter",
+                "preferred_model": "auto:free",
+                "external_data_authorized": False,
+            },
+        )
+        assert turn_ws_pump.status_code == 200
+        ws_pump_json = turn_ws_pump.json()
+        assert "3 unit(s)" in ws_pump_json["envelope"]["answer_text"]
+        assert ws_pump_json["message"]["provider_id"] == "rules_only"
+        assert any(b["title"] == "External AI Model Blocked by Privacy Mode" for b in ws_pump_json["envelope"]["blocks"])
+
+        turn_list = client.post(
+            f"/api/v1/copilot/conversations/{conv_id}/messages",
+            json={
+                "question": "Which authorized tender packs are in this workspace?",
+                "page_context": {"route": "/dashboard", "page_type": "dashboard", "workspace_id": ws_id},
+            },
+        )
+        assert turn_list.status_code == 200
+        assert "Municipal Waterworks Pumping Station" in turn_list.json()["envelope"]["answer_text"]
+        assert all("Which authorized tender packs" not in fu for fu in turn_list.json()["envelope"]["suggested_followups"])
+
         # Conversation rename, history detail, capabilities & usage, and delete
         ren = client.patch(f"/api/v1/copilot/conversations/{conv_id}", json={"workspace_id": ws_id, "title": "Renamed Pump Session"})
         assert ren.status_code == 200

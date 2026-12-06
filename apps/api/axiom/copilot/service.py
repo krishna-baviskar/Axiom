@@ -284,3 +284,57 @@ class CopilotService:
             "total_tokens": total_in + total_out,
             "estimated_cost_usd": round(total_cost, 6),
         }
+
+    def get_message_diagnostics(
+        self,
+        *,
+        principal: AuthPrincipal,
+        message_id: str,
+        workspace_id: str | None = None,
+    ) -> dict[str, Any]:
+        from axiom.copilot.models import CopilotTurnDiagnostics
+
+        ws_id, _ = resolve_authorized_workspace_and_tender(
+            self._db, principal, workspace_id=workspace_id, tender_id=None, min_role="viewer"
+        )
+        msg = self._store.get_message(message_id, workspace_id=ws_id)
+        diag_raw = dict(msg.diagnostics_json or {})
+        diag_raw.setdefault("message_id", msg.id)
+        diag_raw.setdefault("conversation_id", msg.conversation_id)
+        return {
+            "workspace_id": ws_id,
+            "conversation_id": msg.conversation_id,
+            "message_id": msg.id,
+            "diagnostics": CopilotTurnDiagnostics.model_validate(diag_raw),
+        }
+
+    def get_conversation_diagnostics(
+        self,
+        *,
+        principal: AuthPrincipal,
+        conversation_id: str,
+        workspace_id: str | None = None,
+    ) -> dict[str, Any]:
+        from axiom.copilot.models import CopilotTurnDiagnostics
+
+        ws_id, _ = resolve_authorized_workspace_and_tender(
+            self._db, principal, workspace_id=workspace_id, tender_id=None, min_role="viewer"
+        )
+        conv = self._store.get_conversation(conversation_id, workspace_id=ws_id)
+        msgs = [
+            m
+            for m in self._store.list_messages(conversation_id)
+            if m.role == "assistant" and m.status == "completed"
+        ]
+        items: list[CopilotTurnDiagnostics] = []
+        for m in msgs:
+            raw = dict(m.diagnostics_json or {})
+            raw.setdefault("message_id", m.id)
+            raw.setdefault("conversation_id", conversation_id)
+            items.append(CopilotTurnDiagnostics.model_validate(raw))
+        return {
+            "workspace_id": ws_id,
+            "conversation_id": conversation_id,
+            "focus_state": dict(conv.focus_state_json or {}),
+            "items": items,
+        }
