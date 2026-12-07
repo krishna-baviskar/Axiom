@@ -70,6 +70,16 @@ def _eval_predicate(
 
     fk = node.field_name or ""
 
+    if node.unit and node.unit != "USD" and (
+        node.predicate_kind == PredicateKind.EXPERIENCE_COUNT
+        or fk in {"average_annual_turnover_usd", "net_worth_usd"}
+    ):
+        return (
+            TruthValue.UNKNOWN,
+            [f"currency_compatible_profile:{node.unit}"],
+            f"Condition uses {node.unit}; the available monetary profile fields use USD.",
+        )
+
     if node.predicate_kind == PredicateKind.EXPERIENCE_COUNT or fk == "completed_projects":
         if not profile.completed_projects:
             return (
@@ -106,7 +116,13 @@ def _eval_predicate(
         thresh = _to_decimal(node.threshold_value)
         if thresh is None:
             return (TruthValue.UNKNOWN, [fk], "Condition threshold unspecified.")
-        ok = actual >= thresh if node.operator in {"gte", "gt"} else actual <= thresh
+        ok = {
+            "gte": actual >= thresh, "gt": actual > thresh,
+            "lte": actual <= thresh, "lt": actual < thresh,
+            "eq": actual == thresh, "neq": actual != thresh,
+        }.get(node.operator)
+        if ok is None:
+            return (TruthValue.UNKNOWN, [fk], "Unsupported comparison operator.")
         return (
             TruthValue.SATISFIED if ok else TruthValue.UNSATISFIED,
             [],

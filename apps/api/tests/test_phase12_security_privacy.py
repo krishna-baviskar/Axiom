@@ -591,14 +591,36 @@ def test_ai_security_ssrf_prompt_injection_and_output_validation(tmp_path: Path)
         api_key=SecretStr("sk-unit-test"),
         transport=httpx.MockTransport(_mock_openai_handler),
     )
+    from axiom.providers.circuit_breaker import CircuitBreakerRegistry
+    from axiom.providers.gateway import AIGateway, build_preset_policy
+    from axiom.providers.model_discovery import ModelCatalogCache
+    from axiom.providers.rate_limiter import ProviderRateLimiter
+
+    blocked = run_semantic_escalation(
+        [unit], doc_index=doc_index, tender_id="t1", registry=ParameterRegistry(),
+        provider=ext_provider, budget_tracker=TokenBudgetTracker(50_000),
+        external_data_authorized=True, settings=settings,
+    )
+    assert not blocked.technical_requirements
+
+    policy = build_preset_policy(workspace_id="ws1", preset="high_accuracy", settings=settings)
+    policy.budget = policy.budget.model_copy(update={
+        "ai_mode": "manual", "allow_cloud_processing": True, "allow_paid_models": True,
+    })
+    policy.provider_consents["openai_compatible"].authorized = True
+    for assignment in policy.task_assignments.values():
+        assignment.primary_provider = "openai_compatible"
+        assignment.primary_model = "gpt-4o-mini"
+    gateway = AIGateway(
+        settings, workspace_id="ws1", policy=policy,
+        adapter_overrides={"openai_compatible": ext_provider},
+        circuit_registry=CircuitBreakerRegistry(), rate_limiter=ProviderRateLimiter(),
+        catalog_cache=ModelCatalogCache(),
+    )
     sem_res = run_semantic_escalation(
-        [unit],
-        doc_index=doc_index,
-        tender_id="t1",
-        registry=ParameterRegistry(),
-        provider=ext_provider,
-        budget_tracker=TokenBudgetTracker(50_000),
-        external_data_authorized=True,
+        [unit], doc_index=doc_index, tender_id="t1", registry=ParameterRegistry(),
+        provider=None, budget_tracker=TokenBudgetTracker(50_000),
+        external_data_authorized=True, gateway=gateway,
     )
     assert len(sem_res.technical_requirements) == 1
     assert sem_res.technical_requirements[0].canonical_parameter_name == "rated_flow"

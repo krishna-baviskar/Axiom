@@ -67,3 +67,9 @@ Full backend suite after the fixes: 116 passed, one skipped and two warnings in 
 ## Documentation and evaluator package
 
 Run-first README/Quickstart, operating guides, implementation references, 17 Mermaid diagrams, 17 synthetic screenshots and the 109-operation OpenAPI inventory. Current documentation pass: 24 selected backend tests passed (two warnings, 27.16 seconds), 28 frontend tests passed (12.47 seconds), and the isolated 20-step Playwright workflow and hosted authentication passed. Seed 42 quick synthetic benchmark passed 21 of 21 named mutations. No application behavior changed during this documentation increment. See [testing](TESTING.md), [benchmark measurements](BENCHMARKS.md), and the [confidentiality audit](DOCUMENTATION_AUDIT.md).
+
+## Intelligence hardening increment (2026-12-07)
+
+Provisional. Updated the tender job route, HyperCore cache keys and full/incremental orchestration, semantic extractor and verifier, structured commercial classifier, workspace gateway policy loading, and commercial AST parser/evaluator. Added regressions in Phase 4 extraction, Phase 8 compliance, and Phase 12 security tests. Updated the gateway, benchmark, limitations, and documentation index and added the extraction accuracy and final intelligence audit reports.
+
+The final backend suite passed 120 tests with one opt-in live external inference test skipped and two warnings in 327.85 seconds. Vitest passed 28 tests across six files in 9.50 seconds. The production build, 20-step synthetic Playwright workflow and hosted authentication checks passed. The final rules-only quick benchmark passed 21 named mutations and recorded unchanged technical F1 of 0.345. The private eight-source rerun completed with warnings and kept all source files and outputs local. See [independent spot checks and remaining gaps](EXTRACTION_ACCURACY_REPORT.md).

@@ -26,7 +26,6 @@ from axiom.engineering.validation_pipeline import run_engineering_validation
 from axiom.entities import (
     GraphEdgeRecord,
     PumpEntityModel,
-    PumpLifecycleClass,
     RelationType,
     TenderRelationshipGraph,
     build_pump_registry,
@@ -125,7 +124,6 @@ def compile_incremental_tender(
     from axiom.intelligence.extraction_verifier import verify_extracted_claims
     from axiom.intelligence.semantic_extractor import run_semantic_escalation
     from axiom.intelligence.structured_extractor import run_deterministic_extraction
-    from axiom.providers.registry import ProviderRegistry
 
     profile: HyperCoreProfileConfig = get_execution_profile(profile_name)
     profiler = HyperCoreProfiler(
@@ -352,23 +350,25 @@ def compile_incremental_tender(
 
     # Semantic AI escalation bounded by profile config via unified AIGateway
     from axiom.hypercore.model_router import ModelRouter
-    from axiom.providers.gateway import AIGateway
+    from axiom.providers.gateway import AIGateway, load_saved_routing_policy
 
-    provider = ProviderRegistry.resolve(settings)
+    policy = load_saved_routing_policy(session, workspace_id=workspace_id)
     gw = AIGateway(
         settings,
         workspace_id=workspace_id,
+        policy=policy,
         cache_store=cache_store,
         model_router=ModelRouter(profile=profile),
-    ) if (provider is not None or settings.ai_provider != "rules_only") else None
+    ) if policy is not None or settings.ai_provider != "rules_only" else None
     with profiler.measure_stage("semantic_escalation"):
-        if profile.enable_semantic_escalation and (provider is not None or gw is not None):
+        if profile.enable_semantic_escalation and gw is not None:
             sem_out = run_semantic_escalation(
-                all_units[: profile.max_semantic_units],
+                all_units,
+                max_units=profile.max_semantic_units if profile.enable_adaptive_routing else None,
                 doc_index=merged_doc_index,
                 tender_id=tender_id,
                 registry=registry,
-                provider=provider,
+                provider=None,
                 budget_tracker=budget.token_tracker,
                 external_data_authorized=external_data_authorized,
                 timeout_seconds=budget.remaining_seconds,
@@ -390,21 +390,6 @@ def compile_incremental_tender(
         pump_reg = build_pump_registry(merged_doc_index, tender_id=tender_id)
         pumps = list(pump_reg.pumps)
         pump_lookup: dict[str, PumpEntityModel] = dict(pump_reg.lookup_by_alias)
-        for ai_name in sem_out.discovered_pump_names:
-            norm_ai = normalize_equipment_name(ai_name)
-            if ai_name.strip() and norm_ai not in pump_lookup:
-                extra_pump = PumpEntityModel(
-                    pump_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"axiom:{tender_id}:ai:{norm_ai}")),
-                    tender_id=tender_id,
-                    original_names=[ai_name.strip()],
-                    pump_family=ai_name.strip(),
-                    lifecycle_classification=PumpLifecycleClass.NEW_EQUIPMENT,
-                    lifecycle_rationale="Discovered via semantic AI escalation.",
-                )
-                pumps.append(extra_pump)
-                pump_lookup[ai_name.strip()] = extra_pump
-                pump_lookup[norm_ai] = extra_pump
-
         all_tech = [*det_tech, *sem_out.technical_requirements]
         for req in all_tech:
             if req.associated_pump_id:
@@ -418,6 +403,16 @@ def compile_incremental_tender(
                     if req.requirement_id not in ent.associated_requirement_ids:
                         ent.associated_requirement_ids.append(req.requirement_id)
                 else:
+                    if any(ev.extraction_method.value == "ai_structured" for ev in req.evidence_references):
+                        req.resolution_status = ResolutionStatus.UNRESOLVED
+                        req.effective_state = EffectiveState.TENTATIVE
+                        sem_out.claim_issues.append(VerifiedClaimIssue(
+                            claim_type="technical", parameter_or_category=req.canonical_parameter_name,
+                            source_fragment_id=req.evidence_references[0].source_fragment_id,
+                            reason="Semantic pump identity lacks independent entity evidence.",
+                            quoted_excerpt=req.evidence_references[0].exact_supporting_text,
+                        ))
+                        continue
                     req.associated_pump_id = None
                     req.project_scope = "project_wide"
 
@@ -430,6 +425,7 @@ def compile_incremental_tender(
             doc_index=merged_doc_index,
             pumps_by_key=by_pump_id,
         )
+        verified.unresolved_or_rejected.extend(sem_out.claim_issues)
 
         # Compute full canonical semantic fingerprints cleanly before amendments & zero-loss
         for req in verified.accepted_technical:

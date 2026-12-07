@@ -63,6 +63,12 @@ Credentials uploaded in the UI are encrypted at rest with Fernet (`_runtime/runt
 
 ---
 
+## Workspace policy and semantic scheduling
+
+Full and incremental tender jobs read the authorized workspace's persisted routing policy when available. With no saved policy and a rules-only runtime, extraction remains deterministic. A saved policy does not grant external authorization. Workspace and provider consent, execution mode and per-job authorization still apply.
+
+The extraction path applies the unit cap after filtering eligible context units. A schema-invalid response is recorded against its unit, and the pass can continue with remaining selected units. Model-only pump names and ungrounded claims cannot become effective supply evidence through this path. See [the extraction verification report](EXTRACTION_ACCURACY_REPORT.md).
+
 ## 5. Known Limitations
 
 1. **In-Memory Rate & Circuit Window Scope**: Circuit breakers and provider semaphores track live health per worker process alongside `AIProviderHealthSnapshot` SQLite persistence; horizontal multi-replica cloud deployments should back shared quotas with Redis.

@@ -99,7 +99,7 @@ _COMMERCIAL_RULES: list[tuple[re.Pattern[str], CommercialCategory, str]] = [
     (re.compile(r"\b(emd\s+exemption|exempt\s+from\s+(?:emd|bid\s+security)|msme)\b", re.I), CommercialCategory.BID_BOND_EMD, "EMD exemption rule"),
     (re.compile(r"\b(earnest\s+money|emd|bid\s+(?:bond|security))\b", re.I), CommercialCategory.BID_BOND_EMD, "Bid security / EMD requirement"),
     (re.compile(r"\b(performance\s+(?:bank\s+guarantee|security|bond)|pbg)\b", re.I), CommercialCategory.PERFORMANCE_SECURITY, "Performance guarantee / PBG"),
-    (re.compile(r"\b(average\s+annual\s+turnover|financial\s+capacity|net\s+worth|solvency)\b", re.I), CommercialCategory.FINANCIAL_ELIGIBILITY, "Financial eligibility criteria"),
+    (re.compile(r"\b(average\s+annual\s+turnover|financial\s+capacity|bid(?:ding)?\s+capacity|net\s+worth|solvency)\b", re.I), CommercialCategory.FINANCIAL_ELIGIBILITY, "Financial eligibility criteria"),
     (re.compile(r"\b(similar\s+(?:work|project|experience)|oem\s+experience|past\s+performance|supplied\s+at\s+least)\b", re.I), CommercialCategory.TECHNICAL_EXPERIENCE, "Technical / OEM experience requirement"),
     (re.compile(r"\b(liquidated\s+damages|ld\s+@|delay\s+penalty)\b", re.I), CommercialCategory.LIQUIDATED_DAMAGES, "Liquidated damages"),
     (re.compile(r"\b(penalt(?:y|ies)|forfeiture|blacklisting)\b", re.I), CommercialCategory.PENALTIES_TERMINATION, "Penalties and sanctions"),

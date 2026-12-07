@@ -173,6 +173,29 @@ def build_preset_policy(
     )
 
 
+def load_saved_routing_policy(
+    db: Session | None,
+    *,
+    workspace_id: str,
+) -> RoutingPolicyConfig | None:
+    """Return a valid persisted policy, or no explicit workspace configuration."""
+    if db is None:
+        return None
+    from sqlalchemy import select
+
+    row = db.scalar(select(AIRoutingConfig).where(AIRoutingConfig.workspace_id == workspace_id))
+    if row is None or not isinstance(row.config_json, dict) or not row.config_json:
+        return None
+    try:
+        return RoutingPolicyConfig.model_validate({
+            **row.config_json,
+            "workspace_id": workspace_id,
+            "preset_profile": row.preset_profile,
+        })
+    except ValueError:
+        return None
+
+
 def load_routing_policy(
     settings: Settings,
     *,
@@ -180,22 +203,9 @@ def load_routing_policy(
     db: Session | None = None,
 ) -> RoutingPolicyConfig:
     """Load persisted workspace AI routing configuration or build strict local default."""
-    if db is not None:
-        from sqlalchemy import select
-
-        row = db.scalar(select(AIRoutingConfig).where(AIRoutingConfig.workspace_id == workspace_id))
-        if row is not None and isinstance(row.config_json, dict) and row.config_json:
-            try:
-                cfg = RoutingPolicyConfig.model_validate(
-                    {
-                        **row.config_json,
-                        "workspace_id": workspace_id,
-                        "preset_profile": row.preset_profile,
-                    }
-                )
-                return cfg
-            except Exception:
-                pass
+    saved = load_saved_routing_policy(db, workspace_id=workspace_id)
+    if saved is not None:
+        return saved
     default_preset: RoutingPresetProfile = (
         "local_private"
         if settings.ai_mode == "local_only"

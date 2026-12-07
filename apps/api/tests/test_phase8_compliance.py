@@ -657,3 +657,28 @@ def test_end_to_end_phase8_api_compliance_profile_and_clarification_flow(tmp_pat
         rep_after_resolve = client.get(f"/api/v1/tenders/{tender_id}/compliance/report").json()
         assert rep_after_resolve["resolved_clarifications_count"] >= 1
         assert rep_after_resolve["open_clarifications_count"] == clrs["open_count"] - 1
+
+
+def test_non_usd_turnover_remains_unknown_against_usd_profile() -> None:
+    text = "Average annual turnover for the last 3 years shall be at least INR 2 crore."
+    condition = _cond(text)
+    ast = parse_condition_ast(text, condition=condition)
+    assert ast.unit == "INR"
+    assert Decimal(str(ast.threshold_value)) == Decimal("20000000")
+    profile = ManufacturerProfile(
+        workspace_id="ws-synthetic", tender_pack_id=condition.tender_id,
+        average_annual_turnover_usd=Decimal("30000000"),
+    )
+    result = evaluate_condition_ast(
+        condition_id=condition.condition_id, category=condition.category.value,
+        original_obligation=text, ast=ast, profile=profile,
+    )
+    assert result.truth_value == TruthValue.UNKNOWN
+    assert "currency_compatible_profile:INR" in result.missing_inputs
+
+
+def test_project_percentage_is_not_parsed_as_a_usd_amount() -> None:
+    text = "Bidder shall have completed two similar projects each worth at least 60% of the estimated contract value."
+    condition = _cond(text, category=CommercialCategory.TECHNICAL_EXPERIENCE)
+    ast = parse_condition_ast(text, condition=condition)
+    assert ast.unit != "USD"

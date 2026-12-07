@@ -21,16 +21,17 @@ _WORD_NUMS: dict[str, int] = {
     "five": 5,
 }
 
+_CURRENCY = r"(?P<currency>USD|US\$|EUR|INR|Rs\.?|\u20b9)"
+_AMOUNT = r"\s*(?P<amt>\d+(?:,\d{2,3})*(?:\.\d+)?)\s*(?P<scale>million|mn|m\b|crore|lakh)?"
 _PROJECT_TIER_RE = re.compile(
     r"\b(?P<count>one|single|two|three|four|five|\d+)\s+(?:similar\s+)?(?:projects?|contracts?|orders?|works?|installations?)\b"
-    r"[^.;\n]{0,80}?(?:each\s+)?(?:of\s+|value\s+|costing\s+|>=|at\s+least|not\s+less\s+than|worth\s+)?"
-    r"(?:USD|US\$|\$|EUR|INR|Rs\.?)?\s*(?P<amt>\d+(?:,\d{3})*(?:\.\d+)?)\s*(?P<scale>million|mn|m\b|crore)?",
+    r"[^.;\n]{0,80}?" + _CURRENCY + _AMOUNT,
     re.I,
 )
 _TURNOVER_RE = re.compile(
-    r"\b(average\s+annual\s+turnover|annual\s+turnover|net\s+worth|solvency)\b[^.;\n]{0,70}?"
-    r"(?P<op>>=|at\s+least|minimum|not\s+less\s+than|<=|maximum)?\s*"
-    r"(?:USD|US\$|\$|EUR|INR|Rs\.?)?\s*(?P<amt>\d+(?:,\d{3})*(?:\.\d+)?)\s*(?P<scale>million|mn|m\b)?",
+    r"\b(average\s+annual\s+turnover|annual\s+turnover|net\s+worth|solvency)\b[^.;\n]{0,120}?"
+    r"(?P<op>>=|<=|>|<|at\s+least|minimum|not\s+less\s+than|no\s+more\s+than|maximum)?\s*"
+    + _CURRENCY + _AMOUNT,
     re.I,
 )
 _CERT_RE = re.compile(r"\b(ISO\s*\d{4,5}(?::\d{4})?|ATEX|IECEx|CE\s*marking|ASME|API\s*Q1|API\s*610)\b", re.I)
@@ -69,7 +70,16 @@ def _scale_amount(raw_amt: str, scale: str | None) -> Decimal:
             return base * Decimal("1000000")
         if sl == "crore":
             return base * Decimal("10000000")
+        if sl == "lakh":
+            return base * Decimal("100000")
     return base
+
+
+def _currency_code(raw: str) -> str:
+    code = raw.upper().rstrip(".")
+    if code in {"RS", "\u20b9"}:
+        return "INR"
+    return "USD" if code == "US$" else code
 
 
 def _parse_atomic_text(clause: str, cond: CommercialConditionModel | None = None) -> ExecutableConditionNode:
@@ -91,7 +101,7 @@ def _parse_atomic_text(clause: str, cond: CommercialConditionModel | None = None
             threshold_value=amt,
             min_count=cnt,
             window_years=int(win_m.group(1)) if win_m else None,
-            unit="USD",
+            unit=_currency_code(pm.group("currency")),
             raw_clause=text,
         )
 
@@ -99,14 +109,19 @@ def _parse_atomic_text(clause: str, cond: CommercialConditionModel | None = None
     tm = _TURNOVER_RE.search(text)
     if tm:
         amt = _scale_amount(tm.group("amt"), tm.group("scale"))
+        raw_op = " ".join((tm.group("op") or "").casefold().split())
+        op = {
+            "<=": "lte", "no more than": "lte", "maximum": "lte",
+            "<": "lt", ">": "gt",
+        }.get(raw_op, "gte")
         field_k = "net_worth_usd" if "net worth" in tm.group(1).lower() else "average_annual_turnover_usd"
         return ExecutableConditionNode(
             node_kind=ExecutableNodeKind.PREDICATE,
             predicate_kind=PredicateKind.COMPARISON,
             field_name=field_k,
-            operator="gte",
+            operator=op,
             threshold_value=amt,
-            unit="USD",
+            unit=_currency_code(tm.group("currency")),
             raw_clause=text,
         )
 

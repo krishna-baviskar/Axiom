@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from axiom.providers.contracts import RoutingPolicyConfig
 from axiom.core.config import Settings
 from axiom.documents.document_index import DocumentIndex
 from axiom.hypercore.budget_controller import HyperCoreBudgetController
@@ -128,6 +129,7 @@ class HyperCoreExecutionEngine:
         workspace_id: str,
         job_id: str | None = None,
         recover_if_present: bool = True,
+        routing_policy: RoutingPolicyConfig | None = None,
     ) -> HyperCoreExecutionResult:
         """Execute full extraction pipeline over tracked DAG with profiling, caching, and working memory."""
         from axiom.intelligence.extraction_pipeline import HybridExtractionPipeline
@@ -139,9 +141,10 @@ class HyperCoreExecutionEngine:
         gw = AIGateway(
             self.settings,
             workspace_id=workspace_id,
+            policy=routing_policy,
             cache_store=self.cache_store,
             model_router=self.model_router,
-        ) if self.settings.ai_provider != "rules_only" else None
+        ) if routing_policy is not None or self.settings.ai_provider != "rules_only" else None
 
         profiler = HyperCoreProfiler(
             tender_pack_id=tender_id,

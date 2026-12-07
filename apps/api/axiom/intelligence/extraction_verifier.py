@@ -8,8 +8,9 @@ from axiom.compliance.models import CommercialConditionModel
 from axiom.documents.document_index import DocumentIndex
 from axiom.entities.models import PumpEntityModel
 from axiom.intelligence.extraction_contracts import VerifiedClaimIssue
+from axiom.requirements.evidence import ExtractionMethod
 from axiom.requirements.models import TechnicalRequirementIR
-from axiom.requirements.statuses import ResolutionStatus, VerificationStatus
+from axiom.requirements.statuses import EffectiveState, ResolutionStatus, VerificationStatus
 from axiom.requirements.units import normalize_measurement
 
 
@@ -103,6 +104,8 @@ def verify_extracted_claims(
 
         if not unit_ok:
             req.resolution_status = ResolutionStatus.CONFLICTING
+            if ev.extraction_method == ExtractionMethod.AI_STRUCTURED:
+                req.effective_state = EffectiveState.TENTATIVE
 
         # Verify entity scope binding
         if req.associated_pump_id and req.associated_pump_id in pumps_by_key:
@@ -120,6 +123,8 @@ def verify_extracted_claims(
                 )
                 # Keep requirement, but mark scope unresolved rather than falsely asserting binding
                 req.resolution_status = ResolutionStatus.UNRESOLVED
+                if ev.extraction_method == ExtractionMethod.AI_STRUCTURED:
+                    req.effective_state = EffectiveState.TENTATIVE
                 result.unresolved_or_rejected.append(
                     VerifiedClaimIssue(
                         claim_type="technical",
