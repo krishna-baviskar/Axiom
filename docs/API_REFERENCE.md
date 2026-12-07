@@ -1,5 +1,7 @@
 # API reference
 
+[Run a synthetic tender through the API](API_WALKTHROUGH.md).
+
 [Documentation](README.md) | [Start AXIOM](../QUICKSTART.md) | [Security](SECURITY.md)
 
 Use the running application's [Swagger UI](http://127.0.0.1:8000/docs) and [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) for full field definitions, media types and examples. The inventory below was generated from the current FastAPI source using an app instance without running its lifespan. The running local instance inspected during this pass used an older PDF route schema, so restart an older instance before using the executive-summary parameter. [Contract artifact](../packages/contracts/openapi.json) | [API router](../apps/api/axiom/api/router.py).

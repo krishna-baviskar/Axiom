@@ -30,3 +30,20 @@ AXIOM's current strict technical F1 was lower than the comparison paths on this 
 | Injected Zero-Loss cases | Five omissions recovered, two unsupported claims rejected, one challenge flagged, zero unresolved within the injected scenarios |
 
 The quick workload does not establish production latency, independent extraction accuracy or universal speedup. No independent OCR-duration result is asserted. Supplemental past measurements are in [implementation status](IMPLEMENTATION_STATUS.md). [Benchmark source](../benchmarks/run_benchmark.py) · [Synthetic generators](../benchmarks/generators).
+
+## Hardening comparison
+
+Both runs used the rules-only quick suite, seed 42, one repeat, and the same workstation. The final run used a separate output directory after overlapping runs collided in the benchmark's shared scratch directory. Use a distinct `--output-dir` for concurrent benchmark runs.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Direct technical F1 | 0.727 | 0.727 |
+| FTS5 technical F1 | 0.600 | 0.600 |
+| AXIOM technical F1 | 0.345 | 0.345 |
+| AXIOM quantity and amendment scores | 1.000 / 1.000 | 1.000 / 1.000 |
+| Synthetic mutations | 21/21 | 21/21 |
+| AXIOM comparator latency | 14,757.7 ms | 31,958.3 ms |
+| Cold cache / warm cache | 7,824.15 / 1,260.25 ms | 10,041.77 / 1,247.38 ms |
+| Full / incremental recompilation | 9,175.54 / 708.92 ms | 14,985.98 / 567.36 ms |
+
+The final timings were collected while other verification processes were running. These observations do not isolate a performance change. Neither run used live inference, and the measured technical F1 remains below the two comparators on this fixture.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import re
+import unicodedata
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -19,6 +21,7 @@ from axiom.intelligence.extraction_contracts import (
     SemanticEscalationReport,
     SemanticExtractionResponse,
     SemanticTechnicalClaim,
+    VerifiedClaimIssue,
 )
 from axiom.intelligence.modality_detector import assess_commercial_criticality
 from axiom.intelligence.prompt_registry import get_versioned_prompt
@@ -49,6 +52,7 @@ class SemanticEscalationResult:
     discovered_pump_names: list[str] = field(default_factory=list)
     technical_requirements: list[TechnicalRequirementIR] = field(default_factory=list)
     commercial_conditions: list[CommercialConditionModel] = field(default_factory=list)
+    claim_issues: list[VerifiedClaimIssue] = field(default_factory=list)
     task_audits: list[ExtractionTaskAudit] = field(default_factory=list)
     report: SemanticEscalationReport = field(
         default_factory=lambda: SemanticEscalationReport(status="not_needed", provider_name="rules_only")
@@ -60,6 +64,31 @@ def _safe_enum(enum_cls, value: str, fallback):
         return enum_cls(value)
     except ValueError:
         return fallback
+
+
+_NUMERIC_LITERAL = re.compile(r"(?<![\d.,])[-+]?\d+(?:[.,]\d+)*(?!\d|[.,]\d)")
+
+
+def _source_excerpt(source: str, quote: str) -> re.Match[str] | None:
+    words = quote.split()
+    if not words:
+        return None
+    pattern = r"\s+".join(re.escape(word) for word in words)
+    starts_number = words[0][0].isdigit() or words[0][0] in "+-"
+    left = r"(?<![\w.,+\-])" if starts_number else r"(?<!\w)"
+    right = r"(?!\w)" if words[-1][-1].isalnum() else ""
+    return re.search(left + pattern + right, source, re.IGNORECASE)
+
+
+def _numeric_literals_grounded(excerpt: str, *fields: str | None) -> bool:
+    def normalize(text: str) -> str:
+        return unicodedata.normalize("NFKC", text).replace("\u2212", "-")
+
+    source = set(_NUMERIC_LITERAL.findall(normalize(excerpt)))
+    return all(
+        set(_NUMERIC_LITERAL.findall(normalize(value))) <= source
+        for value in fields if value
+    )
 
 
 def _convert_tech_claim(
@@ -78,8 +107,6 @@ def _convert_tech_claim(
     cat = _safe_enum(RequirementCategory, claim.category, RequirementCategory.UNUSUAL_BESPOKE)
     reg_def = registry.get(claim.canonical_parameter_name)
     is_custom = reg_def is None
-    if is_custom:
-        registry.register_custom_parameter(claim.canonical_parameter_name, category=cat)
 
     norm = normalize_measurement(
         claim.original_value,
@@ -93,7 +120,10 @@ def _convert_tech_claim(
     )
     op = _safe_enum(ComparisonOperator, claim.comparison_operator, ComparisonOperator.EQ)
 
-    excerpt = claim.quoted_excerpt.strip() or frag.original_text[:200]
+    match = _source_excerpt(frag.original_text, claim.quoted_excerpt)
+    if match is None:
+        return None
+    excerpt = match.group()
     ok, _reasons = validate_ai_output_claim(
         fragment_text=frag.original_text,
         quoted_excerpt=excerpt,
@@ -106,7 +136,16 @@ def _convert_tech_claim(
     )
     if not ok:
         return None
-    span_idx = max(0, frag.original_text.find(excerpt))
+    if not _numeric_literals_grounded(excerpt, claim.original_value, claim.original_wording):
+        return None
+    if claim.original_unit:
+        unit = unicodedata.normalize("NFKC", claim.original_unit).strip()
+        normalized_excerpt = unicodedata.normalize("NFKC", excerpt)
+        if unit and not re.search(r"(?<![^\W\d_])" + re.escape(unit) + r"(?![\w/])", normalized_excerpt, re.I):
+            return None
+    if is_custom:
+        registry.register_custom_parameter(claim.canonical_parameter_name, category=cat)
+    span_idx = match.start()
 
     return TechnicalRequirementIR(
         requirement_id=str(uuid.uuid4()),
@@ -146,7 +185,7 @@ def _convert_tech_claim(
                 extraction_method=ExtractionMethod.AI_STRUCTURED,
                 support_kind=EvidenceSupportKind.SEMANTIC_SUPPORT,
                 source_content_hash=frag.content_hash,
-                entity_binding_verified=bool(claim.pump_tag_or_name),
+                entity_binding_verified=False,
                 authority_rank=auth_rank,
             )
         ],
@@ -176,7 +215,10 @@ def _convert_commercial_claim(
         if claim.threshold
         else None
     )
-    excerpt = claim.quoted_excerpt.strip() or frag.original_text[:200]
+    match = _source_excerpt(frag.original_text, claim.quoted_excerpt)
+    if match is None:
+        return None
+    excerpt = match.group()
     ok, _reasons = validate_ai_output_claim(
         fragment_text=frag.original_text,
         quoted_excerpt=excerpt,
@@ -188,7 +230,13 @@ def _convert_commercial_claim(
     )
     if not ok:
         return None
-    span_idx = max(0, frag.original_text.find(excerpt))
+    if not _numeric_literals_grounded(
+        excerpt, claim.threshold, claim.deadline, claim.eligibility_period,
+        claim.original_obligation, claim.required_action, claim.consequence_of_noncompliance,
+        *claim.exceptions,
+    ):
+        return None
+    span_idx = match.start()
 
     return CommercialConditionModel(
         condition_id=str(uuid.uuid4()),
@@ -266,6 +314,7 @@ def run_semantic_escalation(
     gateway: object | None = None,
     workspace_id: str | None = None,
     settings: object | None = None,
+    max_units: int | None = None,
 ) -> SemanticEscalationResult:
     """Escalate complex/unusual context units through the unified AIGateway with strict schema & safety."""
     from axiom.core.config import Settings, get_settings
@@ -281,6 +330,15 @@ def run_semantic_escalation(
                 message="All context units resolved by deterministic rules.",
             )
         )
+
+    # Prioritize explicitly flagged sections before enforcing the profile budget.
+    escalated_units.sort(key=lambda unit: (
+        -len(unit.escalation_reasons), -unit.authority_rank,
+        unit.document_role.value, unit.section_label.casefold(),
+        unit.fragments[0].content_hash if unit.fragments else "",
+    ))
+    selected_units = escalated_units if max_units is None else escalated_units[:max_units]
+    deferred_count = len(escalated_units) - len(selected_units)
 
     active_gateway: AIGateway | None = gateway if isinstance(gateway, AIGateway) else None
     if active_gateway is None:
@@ -301,22 +359,6 @@ def run_semantic_escalation(
         pid = canonicalize_provider_id(provider.provider_name) or "ollama_local"
         base_policy = AIGateway(cfg, workspace_id=ws).policy
         caps = provider.discover_capabilities()
-        if caps.locality == "external_cloud":
-            base_policy = base_policy.model_copy(
-                update={
-                    "preset_profile": "custom",
-                    "budget": base_policy.budget.model_copy(
-                        update={
-                            "ai_mode": "manual",
-                            "allow_cloud_processing": external_data_authorized,
-                            "allow_paid_models": True,
-                            "max_cost_per_tender_usd": 100.0,
-                        }
-                    ),
-                }
-            )
-            for c_rec in base_policy.provider_consents.values():
-                c_rec.authorized = external_data_authorized
         for assign in base_policy.task_assignments.values():
             assign.primary_provider = pid
             assign.primary_model = caps.model_name
@@ -342,11 +384,10 @@ def run_semantic_escalation(
     prompt = get_versioned_prompt("hybrid_escalation")
     result = SemanticEscalationResult()
     accepted = 0
-    last_provider_used = provider.provider_name if provider else (
-        active_gateway.policy.provider_default_models and next(iter(active_gateway.policy.provider_default_models), "gateway")
-    )
+    last_provider_used = provider.provider_name if provider else "gateway"
+    failed_units = 0
 
-    for unit in escalated_units:
+    for unit in selected_units:
         context_block = format_context_unit_for_prompt(unit)
         est_tokens = max(250, len(context_block) // 3)
         unit_task = _infer_unit_task_type(unit)
@@ -366,6 +407,16 @@ def run_semantic_escalation(
             resp = active_gateway.generate_structured(req, cancel_event=cancel_event)
             last_provider_used = resp.provider_name
             budget_tracker.record_usage(resp.usage)
+        except StructuredOutputValidationError:
+            failed_units += 1
+            result.task_audits.append(ExtractionTaskAudit(
+                task_name="semantic_ai:invalid_response", mode="semantic_ai",
+                context_unit_id=unit.unit_id,
+                source_fragment_ids=[frag.fragment_id for frag in unit.fragments],
+                items_extracted=0, provider_used=last_provider_used,
+                notes="Structured response failed validation.",
+            ))
+            continue
         except ValidationError as exc:
             result.report = SemanticEscalationReport(
                 status="degraded_unauthorized",
@@ -386,7 +437,7 @@ def run_semantic_escalation(
                 message=exc.message,
             )
             return result
-        except (ProviderError, StructuredOutputValidationError, ProviderCancelledError) as exc:
+        except (ProviderError, ProviderCancelledError) as exc:
             result.report = SemanticEscalationReport(
                 status="failed_provider_error",
                 provider_name=last_provider_used,
@@ -402,20 +453,36 @@ def run_semantic_escalation(
             if p_name not in result.discovered_pump_names:
                 result.discovered_pump_names.append(p_name)
 
-        for tclaim in resp.parsed.technical_claims:
-            converted = _convert_tech_claim(
-                tclaim, doc_index=doc_index, tender_id=tender_id, registry=registry
-            )
-            if converted:
-                result.technical_requirements.append(converted)
-                unit_count += 1
-
-        for cclaim in resp.parsed.commercial_claims:
-            converted_c = _convert_commercial_claim(
-                cclaim, doc_index=doc_index, tender_id=tender_id
-            )
-            if converted_c:
-                result.commercial_conditions.append(converted_c)
+        source_ids = {frag.fragment_id for frag in unit.fragments}
+        for claim_type, claims, convert in (
+            ("technical", resp.parsed.technical_claims, lambda claim: _convert_tech_claim(
+                claim, doc_index=doc_index, tender_id=tender_id, registry=registry
+            )),
+            ("commercial", resp.parsed.commercial_claims, lambda claim: _convert_commercial_claim(
+                claim, doc_index=doc_index, tender_id=tender_id
+            )),
+        ):
+            for claim in claims:
+                allowed = claim.source_fragment_id in source_ids
+                converted = convert(claim) if allowed else None
+                if isinstance(converted, TechnicalRequirementIR):
+                    result.technical_requirements.append(converted)
+                elif isinstance(converted, CommercialConditionModel):
+                    result.commercial_conditions.append(converted)
+                else:
+                    result.claim_issues.append(VerifiedClaimIssue(
+                        claim_type=claim_type,
+                        parameter_or_category=(
+                            claim.canonical_parameter_name if claim_type == "technical" else claim.category
+                        ),
+                        source_fragment_id=claim.source_fragment_id if allowed else "",
+                        reason=(
+                            "Semantic claim failed source quotation or numeric grounding."
+                            if allowed else "Semantic claim cited a fragment outside its context unit."
+                        ),
+                        quoted_excerpt="",
+                    ))
+                    continue
                 unit_count += 1
 
         accepted += unit_count
@@ -432,11 +499,14 @@ def run_semantic_escalation(
         )
 
     result.report = SemanticEscalationReport(
-        status="executed",
-        provider_name=provider.provider_name,
+        status="failed_provider_error" if failed_units else "executed",
+        provider_name=last_provider_used,
         escalated_units_count=len(escalated_units),
         accepted_claims_count=accepted,
         tokens_used=budget_tracker.used_tokens,
-        message=f"Semantic AI processed {len(escalated_units)} complex unit(s).",
+        message=(
+            f"Semantic AI completed {len(selected_units) - failed_units} unit(s). "
+            f"{failed_units} invalid response(s), {deferred_count} deferred by profile."
+        ),
     )
     return result

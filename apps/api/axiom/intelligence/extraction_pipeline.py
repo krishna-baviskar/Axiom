@@ -228,11 +228,6 @@ class HybridExtractionPipeline:
                 from axiom.hypercore.model_router import ModelRouter as _HCModelRouter
                 from axiom.providers.gateway import AIGateway
 
-                selected_units = (
-                    units[: prof_cfg.max_semantic_units]
-                    if prof_cfg.enable_adaptive_routing
-                    else units
-                )
                 gw = self._gateway
                 if gw is None and self._provider is None and self._settings.ai_provider != "rules_only":
                     gw = AIGateway(
@@ -242,7 +237,8 @@ class HybridExtractionPipeline:
                         model_router=_HCModelRouter(profile=prof_cfg),
                     )
                 sem_out = run_semantic_escalation(
-                    selected_units,
+                    units,
+                    max_units=prof_cfg.max_semantic_units if prof_cfg.enable_adaptive_routing else None,
                     doc_index=doc_index,
                     tender_id=tender_id,
                     registry=registry,
@@ -276,21 +272,6 @@ class HybridExtractionPipeline:
         pumps = list(pump_reg.pumps)
         pump_lookup: dict[str, PumpEntityModel] = dict(pump_reg.lookup_by_alias)
 
-        for ai_name in sem_out.discovered_pump_names:
-            norm_ai = normalize_equipment_name(ai_name)
-            if ai_name.strip() and norm_ai not in pump_lookup:
-                extra_pump = PumpEntityModel(
-                    pump_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"axiom:{tender_id}:ai:{norm_ai}")),
-                    tender_id=tender_id,
-                    original_names=[ai_name.strip()],
-                    pump_family=ai_name.strip(),
-                    lifecycle_classification=PumpLifecycleClass.NEW_EQUIPMENT,
-                    lifecycle_rationale="Discovered via semantic AI escalation.",
-                )
-                pumps.append(extra_pump)
-                pump_lookup[ai_name.strip()] = extra_pump
-                pump_lookup[norm_ai] = extra_pump
-
         all_tech = [*det_out.technical_requirements, *sem_out.technical_requirements]
         for req in all_tech:
             if req.associated_pump_id:
@@ -305,6 +286,16 @@ class HybridExtractionPipeline:
                         ent.associated_requirement_ids.append(req.requirement_id)
                 else:
                     # Demote unresolved raw text hints (e.g. generic section headings) to project_wide cleanly
+                    if any(ev.extraction_method.value == "ai_structured" for ev in req.evidence_references):
+                        req.resolution_status = ResolutionStatus.UNRESOLVED
+                        req.effective_state = EffectiveState.TENTATIVE
+                        sem_out.claim_issues.append(VerifiedClaimIssue(
+                            claim_type="technical", parameter_or_category=req.canonical_parameter_name,
+                            source_fragment_id=req.evidence_references[0].source_fragment_id,
+                            reason="Semantic pump identity lacks independent entity evidence.",
+                            quoted_excerpt=req.evidence_references[0].exact_supporting_text,
+                        ))
+                        continue
                     req.associated_pump_id = None
                     req.project_scope = "project_wide"
 
@@ -317,6 +308,7 @@ class HybridExtractionPipeline:
             pumps_by_key=by_pump_id,
             doc_index=doc_index,
         )
+        verified.unresolved_or_rejected.extend(sem_out.claim_issues)
 
         # Phase 5: Authority discovery, precedence graph, surgical amendments & competing-evidence conflicts
         auth_discovery = discover_document_authority(doc_index)

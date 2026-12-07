@@ -785,6 +785,7 @@ def _run_async_analysis_worker(
 
             from axiom.core.runtime_settings import apply_runtime_overrides
             from axiom.hypercore import HyperCoreExecutionEngine
+            from axiom.providers.gateway import load_saved_routing_policy
 
             eff_settings = apply_runtime_overrides(settings)
             hc_engine = HyperCoreExecutionEngine(
@@ -798,6 +799,7 @@ def _run_async_analysis_worker(
                 workspace_id=pack.workspace_id,
                 job_id=job.id,
                 recover_if_present=False,
+                routing_policy=load_saved_routing_policy(bg_db, workspace_id=pack.workspace_id),
             )
 
             bg_db.refresh(job)
@@ -956,10 +958,12 @@ def start_analysis_job(
         trigger_type=body.trigger_type,
     )
     if body.execution_mode == "run_extraction":
+        from axiom.core.runtime_settings import apply_runtime_overrides
         from axiom.hypercore import HyperCoreExecutionEngine
+        from axiom.providers.gateway import load_saved_routing_policy
 
         hc_engine = HyperCoreExecutionEngine(
-            settings,
+            apply_runtime_overrides(settings),
             profile_name=body.profile,
             external_data_authorized=body.external_data_authorized,
         )
@@ -969,6 +973,7 @@ def start_analysis_job(
             workspace_id=pack.workspace_id,
             job_id=result.job.id,
             recover_if_present=False,
+            routing_policy=load_saved_routing_policy(db, workspace_id=pack.workspace_id),
         )
         extractor = HybridExtractionPipeline(
             settings,

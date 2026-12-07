@@ -1,5 +1,7 @@
 # AXIOM Universal AI Gateway (`docs/AI_GATEWAY.md`)
 
+[Start with the provider setup guide](PROVIDER_SETUP.md).
+
 **AXIOM Universal AI Gateway** routes every optional semantic extraction, ambiguity resolution, vision inspection, verification challenge, and pre-bid clarification task through one unified, privacy-first, cost-aware interface (`apps/api/axiom/providers/gateway.py`) built cleanly atop `HyperCore`'s `ModelRouter` and `HyperCoreCacheStore`.
 
 Deterministic parsing, Pint/Decimal normalization, Z3 constraint proofs, Kleene compliance trees, and double-entry Zero-Loss reconciliation **never** delegate numerical proofs or mandatory obligations to an LLM and remain 100% functional with zero external providers (`AXIOM_AI_MODE=local_only`).
@@ -60,6 +62,12 @@ Credentials uploaded in the UI are encrypted at rest with Fernet (`_runtime/runt
 - **Unknown Pricing Honesty**: Any model without explicit zero prompt+completion pricing (including unpriced OpenCode Zen, Ollama Cloud, or custom endpoints) is marked `pricing_status="unknown"` (`estimated_cost=null`) and blocked under `free_only` rather than falsely treated as `$0.00`.
 
 ---
+
+## Workspace policy and semantic scheduling
+
+Full and incremental tender jobs read the authorized workspace's persisted routing policy when available. With no saved policy and a rules-only runtime, extraction remains deterministic. A saved policy does not grant external authorization. Workspace and provider consent, execution mode and per-job authorization still apply.
+
+The extraction path applies the unit cap after filtering eligible context units. A schema-invalid response is recorded against its unit, and the pass can continue with remaining selected units. Model-only pump names and ungrounded claims cannot become effective supply evidence through this path. See [the extraction verification report](EXTRACTION_ACCURACY_REPORT.md).
 
 ## 5. Known Limitations
 

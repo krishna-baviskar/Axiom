@@ -49,3 +49,4 @@ Thumbs.db
 
 # Keep new local submission and export copies out of Git
 /output/
+/tender_01/

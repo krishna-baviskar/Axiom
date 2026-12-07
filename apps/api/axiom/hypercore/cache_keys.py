@@ -29,7 +29,7 @@ ALL_CACHE_NAMESPACES: tuple[CacheNamespace, ...] = (
 )
 
 CURRENT_SCHEMA_VERSION = "axiom-schema-v2"
-CURRENT_PARSER_VERSION = "axiom-parser-v5"
+CURRENT_PARSER_VERSION = "axiom-parser-v6"
 CURRENT_ENGINEERING_RULE_VERSION = "axiom-eng-v8"
 
 

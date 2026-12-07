@@ -81,7 +81,7 @@ def test_environmental_observation_vs_design_limit_and_unfamiliar_pumps() -> Non
     assert len(limit_mod.exceptions) == 1
 
 
-def test_hybrid_extraction_with_unfamiliar_pumps_unusual_commercial_and_verifier() -> None:
+def test_hybrid_extraction_with_unfamiliar_pumps_unusual_commercial_and_verifier(tmp_path) -> None:
     doc_index = DocumentIndex()
     spec_doc = CanonicalDocument(
         document_id="doc-spec",
@@ -167,7 +167,7 @@ def test_hybrid_extraction_with_unfamiliar_pumps_unusual_commercial_and_verifier
                 "message": {
                     "content": json.dumps(
                         {
-                            "pump_names_discovered": [],
+                            "pump_names_discovered": ["Unsupported pump suggestion"],
                             "technical_claims": [
                                 {
                                     "pump_tag_or_name": "CSB-401",
@@ -180,6 +180,14 @@ def test_hybrid_extraction_with_unfamiliar_pumps_unusual_commercial_and_verifier
                                 }
                             ],
                             "commercial_claims": [
+                                {
+                                    "category": "arbitrary_custom",
+                                    "original_obligation": "deliver bilingual cryogenic maintenance animations prior to FAT",
+                                    "required_action": "Submit bilingual cryogenic maintenance animations before FAT",
+                                    "threshold": "999",
+                                    "source_fragment_id": "frag-4",
+                                    "quoted_excerpt": "deliver bilingual cryogenic maintenance animations prior to FAT",
+                                },
                                 {
                                     "category": "arbitrary_custom",
                                     "custom_category_label": "Bilingual Cryogenic Animations Deliverable",
@@ -197,12 +205,25 @@ def test_hybrid_extraction_with_unfamiliar_pumps_unusual_commercial_and_verifier
             },
         )
 
-    cfg = Settings(_env_file=None, ai_provider="ollama")
+    from axiom.providers.circuit_breaker import CircuitBreakerRegistry
+    from axiom.providers.gateway import AIGateway
+    from axiom.providers.model_discovery import ModelCatalogCache
+    from axiom.providers.rate_limiter import ProviderRateLimiter
+
+    cfg = Settings(_env_file=None, ai_provider="rules_only", cache_location=tmp_path / "cache")
     provider = OllamaProvider(transport=httpx.MockTransport(ollama_handler))
-    pipeline = HybridExtractionPipeline(cfg, provider=provider)
+    gateway = AIGateway(
+        cfg, workspace_id="ws-1",
+        adapter_overrides={"ollama_local": provider},
+        circuit_registry=CircuitBreakerRegistry(), rate_limiter=ProviderRateLimiter(),
+        catalog_cache=ModelCatalogCache(),
+    )
+    pipeline = HybridExtractionPipeline(cfg, gateway=gateway)
     res = pipeline.extract(doc_index=doc_index, tender_id="pack-1")
 
     assert len(res.pumps) == 2
+    assert not any(str(condition.threshold) == "999" for condition in res.commercial_conditions)
+    assert any("numeric grounding" in issue.reason for issue in res.rejected_or_unresolved)
     tags = {t for p in res.pumps for t in p.equipment_tags}
     assert {"CSB-401", "PCP-205"}.issubset(tags)
 
@@ -410,3 +431,56 @@ def test_end_to_end_api_extraction_persists_requirements_and_missing_records(tmp
         pdf_doc_id = next(d["id"] for d in client.get(f"/api/v1/tenders/{tender_id}/documents").json()["items"] if d["detected_type"] == "pdf")
         frags = client.get(f"/api/v1/tenders/{tender_id}/documents/{pdf_doc_id}/fragments").json()["items"]
         assert any("prompt_override_attempt" in f["security_flags_json"] for f in frags)
+
+
+def test_semantic_budget_filters_units_and_recovers_after_invalid_response(monkeypatch, tmp_path):
+    from axiom.intelligence.chunk_builder import ContextUnit
+    from axiom.intelligence.extraction_contracts import SemanticExtractionResponse
+    from axiom.intelligence.semantic_extractor import run_semantic_escalation
+    from axiom.providers.base import ProviderResponse, ProviderUsage, StructuredOutputValidationError
+    from axiom.providers.budget import TokenBudgetTracker
+    from axiom.providers.gateway import AIGateway
+    from axiom.requirements.models import ParameterRegistry
+
+    gateway = AIGateway(Settings(_env_file=None, cache_location=tmp_path))
+    calls = []
+
+    def generate(request, **kwargs):
+        calls.append(request.untrusted_context_block)
+        if len(calls) == 1:
+            raise StructuredOutputValidationError("Invalid synthetic response")
+        return ProviderResponse(
+            parsed=SemanticExtractionResponse(), raw_text="{}",
+            usage=ProviderUsage(total_tokens=10), provider_name="synthetic", model_name="mock",
+        )
+
+    monkeypatch.setattr(gateway, "generate_structured", generate)
+    units = [
+        ContextUnit(
+            unit_id=label, unit_kind="clause_section", document_id="source",
+            document_filename="synthetic.txt", document_role=DocumentRole.TECHNICAL_SPEC,
+            authority_rank=50, section_label=label, needs_semantic_escalation=flagged,
+        )
+        for label, flagged in [("A routine", False), ("B flagged", True), ("C late", True), ("D deferred", True)]
+    ]
+    result = run_semantic_escalation(
+        units, doc_index=DocumentIndex(), tender_id="synthetic", registry=ParameterRegistry(),
+        provider=None, budget_tracker=TokenBudgetTracker(10_000), gateway=gateway, max_units=2,
+    )
+    assert len(calls) == 2
+    assert "B flagged" in calls[0] and "C late" in calls[1]
+    assert result.report.status == "failed_provider_error"
+    assert result.report.provider_name == "synthetic"
+    assert "1 deferred" in result.report.message
+    assert len(result.task_audits) == 2
+
+
+def test_semantic_quote_cannot_start_inside_a_number():
+    from axiom.intelligence.semantic_extractor import _numeric_literals_grounded, _source_excerpt
+
+    assert _source_excerpt("Rated head 142 m.", "42 m") is None
+    assert _source_excerpt("Rated head 12.42 m.", "42 m") is None
+    assert _source_excerpt("Minimum temperature -4 C.", "4 C") is None
+    match = _source_excerpt("Rated head 42 m.", "RATED  HEAD 42 m")
+    assert match is not None and match.group() == "Rated head 42 m"
+    assert not _numeric_literals_grounded("Rated head 42 m.", "52.")
